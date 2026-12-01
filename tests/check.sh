@@ -55,7 +55,7 @@ out="$(CLAUDE_CONFIG_DIR="$WORK/upgrade2" "$ROOT/install.sh" 2>&1)"
 if printf '%s' "$out" | grep -q 'design-eval line' && ! printf '%s' "$out" | grep -q 'red-team line'; then ok "install.sh tells a user with the red-team line to add the design-eval line"
 else bad "install.sh tells a user with the red-team line to add the design-eval line" "$(printf '%s\n' "$out" | grep '^(' )"; fi
 out="$(CLAUDE_CONFIG_DIR="$WORK/current" "$ROOT/install.sh" 2>&1)"
-if printf '%s' "$out" | grep -q 'already seems to have them' && ! printf '%s' "$out" | grep -q -E 'red-team line|design-eval line'; then
+if printf '%s' "$out" | grep -q 'already seems to have them' && ! printf '%s' "$out" | grep -q -E 'red-team line|design-eval line|severity-gate rule'; then
   ok "install.sh says a current CLAUDE.md already has the lines"
 else bad "install.sh says a current CLAUDE.md already has the lines" "$(printf '%s\n' "$out" | grep '^(' )"; fi
 
@@ -183,11 +183,11 @@ fi
 # a reproduction; each bypass is a serious finding under the repair-round limits.
 adv="$(section "$SKILL" "Adversarial pass")"
 if [ -n "$adv" ] && printf '%s\n' "$adv" | grep -q 'request-reviewer' && printf '%s\n' "$adv" | grep -qi 'break' \
-   && printf '%s\n' "$adv" | grep -q 'reproduction' && printf '%s\n' "$adv" | grep -q 'serious finding' \
-   && printf '%s\n' "$adv" | grep -qi 'repair round'; then
-  ok "ship-feature has an adversarial-pass step: break the invariant, with a reproduction, under the repair-round limits"
+   && printf '%s\n' "$adv" | grep -q 'reproduction' && printf '%s\n' "$adv" | grep -q 'blocker' \
+   && printf '%s\n' "$adv" | grep -qi 'cycle rule'; then
+  ok "ship-feature has an adversarial-pass step: break the invariant, with a reproduction, under the cycle rule"
 else
-  bad "ship-feature has an adversarial-pass step: break the invariant, with a reproduction, under the repair-round limits" "$( [ -z "$adv" ] && echo 'no "## <n>. Adversarial pass" step' || printf '%s\n' "$adv" | head -3 | tr '\n' ';')"
+  bad "ship-feature has an adversarial-pass step: break the invariant, with a reproduction, under the cycle rule" "$( [ -z "$adv" ] && echo 'no "## <n>. Adversarial pass" step' || printf '%s\n' "$adv" | head -3 | tr '\n' ';')"
 fi
 
 # The lead heads the adversarial brief with a marker and the reviewer keys its mode on the same
@@ -340,6 +340,69 @@ fi
 dated="$(grep -n -E '\((January|February|March|April|May|June|July|August|September|October|November|December) 20[0-9]{2}\)' "$ROOT"/skills/*/SKILL.md "$ROOT"/agents/*.md 2>/dev/null)"
 if [ -z "$dated" ]; then ok "skills and the reviewer name no dated incident"
 else bad "skills and the reviewer name no dated incident" "$dated"; fi
+
+# --- Severity gate -------------------------------------------------------------------------
+
+# The rule, in the snippet, in the user's words.
+FOUR='lose data, break production, expose something private, or publish something false'
+GATE="block or fix only findings that would $FOUR"
+if flat < "$ROOT/CLAUDE.md.snippet" | grep -q "Severity gate: $GATE" \
+   && flat < "$ROOT/CLAUDE.md.snippet" | grep -q 'Log everything else to the backlog. One review cycle by default; a second only for a blocker'; then
+  ok "CLAUDE.md.snippet carries the severity gate rule"
+else
+  bad "CLAUDE.md.snippet carries the severity gate rule" "$(flat < "$ROOT/CLAUDE.md.snippet" | grep -o 'Severity gate.\{0,60\}' || echo 'no Severity gate line')"
+fi
+
+# The installer tells a user whose CLAUDE.md stops at the design-eval line to add the rule.
+mkdir -p "$WORK/upgrade3"
+cp "$ROOT/tests/fixtures/CLAUDE.md.snippet-before-severity-gate" "$WORK/upgrade3/CLAUDE.md"
+out="$(CLAUDE_CONFIG_DIR="$WORK/upgrade3" "$ROOT/install.sh" 2>&1)"
+if printf '%s' "$out" | grep -q 'severity-gate rule' && ! printf '%s' "$out" | grep -q -E 'red-team line|design-eval line'; then
+  ok "install.sh tells a user with the design-eval line to add the severity-gate rule"
+else bad "install.sh tells a user with the design-eval line to add the severity-gate rule" "$(printf '%s\n' "$out" | grep '^(' )"; fi
+
+# Step 4 sorts every finding by the gate. A blocker is one with a reproduction that would do one
+# of the four things; everything else is logged to the backlog and never moves the verdict. The
+# repair rounds and the fix-only review are gone.
+if printf '%s' "$lane" | grep -q "A \*\*blocker\*\* is a finding with a reproduction that would $FOUR" \
+   && printf '%s' "$lane" | grep -q 'A \*\*backlog entry\*\* is everything else' \
+   && printf '%s' "$lane" | grep -q 'docs/BACKLOG.md' \
+   && printf '%s' "$lane" | grep -q 'A backlog entry never changes the verdict' \
+   && ! grep -q -i -E 'repair round|fix-only review|Two rounds at most' "$SKILL"; then
+  ok "ship-feature step 4 gates findings: a blocker is fixed, everything else is logged to the backlog"
+else
+  bad "ship-feature step 4 gates findings: a blocker is fixed, everything else is logged to the backlog" "blocker: $(printf '%s' "$lane" | grep -c 'A \*\*blocker\*\*'); backlog entry: $(printf '%s' "$lane" | grep -c 'A \*\*backlog entry\*\*'); old words: $(grep -c -i -E 'repair round|fix-only review|Two rounds at most' "$SKILL")"
+fi
+
+# One review cycle by default, a second only for a blocker, and no third. The adversarial pass's
+# bypasses go through the same gate, and the verdict rules say so.
+if printf '%s' "$lane" | grep -q 'One review cycle by default; a second only for a blocker' \
+   && printf '%s' "$lane" | grep -q 'There is no third cycle' \
+   && printf '%s' "$advf" | grep -q 'goes through the severity gate' \
+   && printf '%s' "$verdictf" | grep -q 'a blocker is still open' \
+   && printf '%s' "$verdictf" | grep -q 'Backlog entries never change the verdict'; then
+  ok "ship-feature runs one review cycle by default, a second only for a blocker, and no third"
+else
+  bad "ship-feature runs one review cycle by default, a second only for a blocker, and no third" "cycle: $(printf '%s' "$lane" | grep -c 'One review cycle by default'); third: $(printf '%s' "$lane" | grep -c 'no third cycle'); step 6: $(printf '%s' "$advf" | grep -c 'severity gate'); verdict: $(printf '%s' "$verdictf" | grep -c 'blocker')"
+fi
+
+# The reviewer tags each serious finding with which of the four it would do, or none of these; the
+# lead may raise a tag to blocker on evidence the reviewer lacked, never lower one.
+if grep -q 'would: <lose data | break production | expose something private | publish something false | none of these>' "$REVIEWER" \
+   && printf '%s' "$lane" | grep -q 'when you hold evidence the reviewer lacked' \
+   && printf '%s' "$lane" | grep -q 'Never the reverse'; then
+  ok "request-reviewer tags each serious finding by the gate; ship-feature may raise a tag, never lower one"
+else
+  bad "request-reviewer tags each serious finding by the gate; ship-feature may raise a tag, never lower one" "reviewer tag: $(grep -c 'none of these' "$REVIEWER"); raise: $(printf '%s' "$lane" | grep -c 'evidence the reviewer lacked'); never lower: $(printf '%s' "$lane" | grep -c 'Never the reverse')"
+fi
+
+# The user guide describes the gate and no longer promises two repair rounds.
+if flat < "$ROOT/docs/USER-GUIDE.md" | grep -q "$FOUR" \
+   && ! flat < "$ROOT/docs/USER-GUIDE.md" | grep -q -i 'two repair rounds'; then
+  ok "USER-GUIDE.md describes the severity gate and drops the repair rounds"
+else
+  bad "USER-GUIDE.md describes the severity gate and drops the repair rounds" "gate: $(flat < "$ROOT/docs/USER-GUIDE.md" | grep -c "$FOUR"); repair rounds: $(flat < "$ROOT/docs/USER-GUIDE.md" | grep -c -i 'two repair rounds')"
+fi
 
 # --- Published files ---------------------------------------------------------------------
 
