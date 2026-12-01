@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Severity gate, as a rule in `CLAUDE.md.snippet` and in `ship-feature`: block or fix only a
+  finding that would lose data, break production, expose something private, or publish
+  something false. Everything else, including a reproduced finding outside those four, is
+  logged to `docs/BACKLOG.md`, or to the report if the project has no backlog, and never
+  changes the verdict. One review cycle by default; a second only for a blocker, and no
+  third: the repair rounds and the fix-only review are gone. `request-reviewer` tags each
+  serious finding with which of the four it would do, or `none of these`; the lead may raise
+  a tag to blocker on evidence the reviewer lacked, never lower one. `install.sh` tells an
+  upgrading user to add the rule, and `tests/check.sh` checks all of it.
+
 - `design-eval` joins the harness as its fourth skill. Before the first prompt of a build
   that depends on a model's reading or judgement, it writes `docs/EVAL.md`: the question
   each output answers, the product's own labels, the sample size the decision needs, a

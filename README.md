@@ -14,7 +14,9 @@ Describe what you want. There are no commands to remember.
   runs. It checks the request against the real data source, writes failing tests, builds
   the change on a new branch, gets two independent reviews (one for internal changes
   nobody sees), tries the change in the running app, has a third reviewer try to break the
-  one-line invariant written from your request, and stops.
+  one-line invariant written from your request, and stops. It fixes only a finding that
+  would lose data, break production, expose something private, or publish something false;
+  the rest go to the backlog.
 - Before you show a product, demo or site to its audience, say **"red team it"** and
   `red-team` runs. Three attackers work in parallel: one on the claims and method, one on
   security and engineering, and one reading the product as its audience. It checks every

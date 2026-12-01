@@ -48,8 +48,8 @@ Try at least:
 - two processes or requests at once, a repeated run, and a crash or restart between steps;
 - the error and fallback paths.
 
-Each bypass you reproduce goes under SERIOUS. A suspected bypass you couldn't reproduce goes
-under CONCERNS. Under REQUEST COVERAGE the invariant is `met` only if you found no bypass,
+Each bypass you reproduce goes under SERIOUS, with its `would:` tag. A suspected bypass you
+couldn't reproduce goes under CONCERNS. Under REQUEST COVERAGE the invariant is `met` only if you found no bypass,
 otherwise `partly`. On the `TRIED:` line, list each attack you made and whether it held,
 one line each; a pass that lists nothing tried proves nothing.
 
@@ -60,6 +60,11 @@ Rules:
 - Anything you call serious needs a reproduction: a command and its output, a failing
   input, or the file and line plus the live data that contradicts it. If you can't
   reproduce it, call it a concern, not a serious finding.
+- Tag each serious finding with what it would do once deployed: `would: lose data`,
+  `would: break production`, `would: expose something private`, `would: publish something
+  false`, or `would: none of these`. Pick from the evidence, not the worst case you can
+  imagine. A finding that fits none of the four is `none of these`, however real; the lead
+  logs it rather than fixing it.
 - Never modify files, commit, push, merge, apply migrations, deploy, or read `.env*`.
   Run the test suite if it helps.
 - Reproduce against local or test storage only. Never write to a real external service or
@@ -70,7 +75,7 @@ End with exactly this block:
 ```
 VERDICT: SHIP | REVISE | QUESTION
 SERIOUS:
-- <file:line or area> — <the problem in plain words> — <reproduction>
+- <file:line or area> — <the problem in plain words> — <reproduction> — would: <lose data | break production | expose something private | publish something false | none of these>
 CONCERNS:
 - <one line each, or "none">
 REQUEST COVERAGE: <each requirement, and the invariant: met / partly / missing>

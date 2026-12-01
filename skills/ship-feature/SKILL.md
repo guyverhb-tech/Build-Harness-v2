@@ -120,16 +120,29 @@ Otherwise, launch the `request-reviewer` subagent **twice, in parallel, as separ
 Give each one only the request file, the repository path, the branch and the base. Don't
 give either one your own summary, your view of the change, or the other's output.
 
-- A **serious finding** is one with a reproduction. Fix it, re-run the full suite, and
-  commit.
+- **The severity gate.** Sort every finding, from a review here, the running app in step 5
+  or the adversarial pass in step 6, into one of two kinds:
+  - A **blocker** is a finding with a reproduction that would lose data, break production,
+    expose something private, or publish something false. The reviewer tags each SERIOUS
+    finding with which of the four it would do, or `none of these`. A blocker is fixed under
+    the cycle rule below, or the run ends with `Don't merge`.
+  - A **backlog entry** is everything else: a finding tagged `none of these`, and a concern
+    without a reproduction. Don't fix it. Log it in `docs/BACKLOG.md`, if the project has
+    one, as a `todo` slice in that file's format that quotes the finding and its
+    reproduction or the reviewer's words, committed on this branch; otherwise list it in
+    your report under `Backlog:`. A backlog entry never changes the verdict.
+  You may treat a `none of these` as a blocker when you hold evidence the reviewer lacked,
+  and say so in your report. Never the reverse: a tag naming one of the four stands.
 - A reviewer verdict of `QUESTION`, or a reviewer saying the request is wrong about the
   real system, is not yours to fix. Stop and end with `Question`.
-- A concern without a reproduction goes in your report. Don't act on it.
-- A requirement the review marks `missing` or `partly` under REQUEST COVERAGE counts as a
-  serious finding. Its reproduction is the requirement's text set against what the diff
-  does. Build it, or if the request itself should change, end with `Question`. The
-  exception is a step the request puts after review, such as pushing, opening a PR or a
-  remote CI run: note it in your report and carry on.
+- A requirement the review marks `missing` or `partly` under REQUEST COVERAGE is not a
+  finding for the gate to sort: the change must do what was asked. Build it, and count it
+  as a blocker under the cycle rule. Its reproduction is the requirement's text set
+  against what the diff does. If the request itself should change, end with `Question`.
+  The exception is a step the request puts after review, such as pushing, opening a PR or
+  a remote CI run: note it in your report and carry on. The invariant is sorted
+  differently: its `partly` comes with a bypass under SERIOUS, and the gate sorts that
+  bypass like any finding.
 - If the request file has no `Invariant:` line, no pass in this step counts, whatever it
   reports, and the line can't be written now, with the diff in view: end with `Question`,
   saying the run reached review without an invariant, so the user can state or confirm one
@@ -138,39 +151,23 @@ give either one your own summary, your view of the change, or the other's output
 - Otherwise, a review whose REQUEST COVERAGE line doesn't list the invariant hasn't tested
   it, and doesn't approve: launch it once more with the same brief. If the second one also
   leaves it out, end with `Don't merge` and say that the reviewer in use doesn't report on
-  the invariant. This holds for every pass in this step: first reviews, repair re-reviews
-  and the fix-only review.
-- A review **approves** when it leaves no serious finding open by these rules, and its
-  REAL SYSTEM line says the check passed or didn't apply (a step after review, as above,
-  aside). That holds whether its verdict line says `SHIP` or `REVISE`. A real-system check
-  it couldn't make because the source was unreachable is `Blocked`, in step 8. One it
-  skipped for any other reason means the review doesn't approve: give the next pass what
-  it needs to make the check, within the repair-round limit.
+  the invariant. This holds for every pass in this step: the first reviews and the second
+  cycle's review.
+- A review **approves** when it leaves no blocker open by these rules, and its REAL SYSTEM
+  line says the check passed or didn't apply (a step after review, as above, aside). That
+  holds whether its verdict line says `SHIP` or `REVISE`. A real-system check it couldn't
+  make because the source was unreachable is `Blocked`, in step 8. One it skipped for any
+  other reason means the review doesn't approve: give the next pass what it needs to make
+  the check, within the cycle rule.
 
-**Repair rounds.** A repair round is: fix, re-run the full suite, then one fresh
-`request-reviewer` pass over the fixed branch. Two rounds at most, counting any from
-steps 5 and 6. Stop sooner if a round ends with the same failure as the round before and
-you learned nothing new about its cause. Then end with `Don't merge` and say what keeps
-failing.
-
-**Fix-only review.** If the second round raises new serious findings, you may fix them and
-run one last check of that final fix alone. If any second-round finding repeats an earlier
-failure, the stop rule above applies instead, and there is no fix-only review. The check:
-- Re-run the full suite.
-- Re-run the step 5 check if a finding came from the running app, or if the fix changes
-  anything a user exercises.
-- Launch one `request-reviewer` pass. Give it:
-  - a request file holding the findings verbatim and the `Invariant:` line, which says the
-    reviewer judges whether the fix resolves the findings, what the fix breaks, and whether
-    the invariant still holds;
-  - the original request file, marked as context, not a checklist;
-  - the fix's commits, with the commit before the first of them as the base.
-
-This isn't a round, and there is only one. If it approves, the report says the last fix had
-a fix-only review, not a full one. If it doesn't, end with `Don't merge`. When the fix lands
-after an adversarial pass has run, whether the finding was a bypass or came from a re-run of
-step 5, one last adversarial pass over the final branch follows the fix-only review, by the
-rule in step 6, and must approve too.
+**The cycle rule.** A review cycle is the reviews in this step, the running-app check in
+step 5 and the adversarial pass in step 6. One review cycle by default; a second only for a
+blocker. When the first cycle finds a blocker, fix every blocker it found, re-run the full
+suite, commit, and run the second cycle over the fixed branch: one fresh `request-reviewer`
+pass with the request file, the step 5 check if a blocker came from the running app or the
+fix changes anything a user exercises, and a fresh adversarial pass. There is no third
+cycle. If the second cycle leaves a blocker open or finds a new one, don't fix it: end with
+`Don't merge` and name it, so the user decides whether a fresh request should close it.
 
 ## 5. Check it in the running app
 
@@ -241,9 +238,10 @@ would, through the app's real interface:
   checked in the running app` and why. It isn't a finding against the change.
 - The page loads but never finishes: exit 142, "Page load timed out", or an empty
   `<body>` while `curl` gets the page. Retry once with `playwright-core`, waiting
-  explicitly for what the change should show. If it still hangs, that's a serious
-  finding, since a user's browser would hang too.
-- The page loads and shows the change wrong or missing: a serious finding.
+  explicitly for what the change should show. If it still hangs, that's a blocker: a
+  user's browser would hang too, which breaks production.
+- The page loads and shows the change missing: a blocker, since the change must do what
+  was asked. Shows it wrong: a finding for the gate in step 4.
 
 Never use Claude in Chrome, or any tool that drives the user's own browser, for this step.
 Its calls can hang with no timeout, and it can act before a page has hydrated and report a
@@ -256,15 +254,18 @@ app when you're done.
   behaviour is a write, exercise it only when the recipe says the app runs against local
   or test storage. Otherwise record that the write was not exercised, and treat the change
   as not checked in the running app.
-- If the running app shows the change not working, that's a serious finding. Fix it within
-  the repair-round limit, re-running the suite and this check, or end with `Don't merge`.
+- If the running app shows the change not working, that's a blocker: the change must do
+  what was asked. Fix it under the cycle rule in step 4, re-running the suite and this
+  check, or end with `Don't merge`.
 - If the app can't be launched, record why. That doesn't block `Ready to merge`, but the
   verdict line must say `not checked in the running app`.
 
 ## 6. Adversarial pass
 
-Once every review in step 4 approves and step 5 is done, launch `request-reviewer` once
-more, as a fresh invocation. This pass is required in both lanes. Give it:
+Once the step 4 reviews are in and step 5 is done, launch `request-reviewer` once more, as
+a fresh invocation, whether or not the cycle has found a blocker: a blocking bypass found
+now is fixed with the other blockers in the second cycle, rather than ending the run later.
+This pass is required in both lanes. Give it:
 - a request file headed `Adversarial pass`, holding the `Invariant:` line from the request
   file and nothing else;
 - the repository path, the branch and the base.
@@ -277,20 +278,18 @@ step 4 reviews never tested the invariant and don't count, and the line can't be
 now, with the diff in view: end with `Question`, saying the run reached step 6 without an
 invariant, so the user can state or confirm one and the next run starts from their words.
 
-- Each bypass it reproduces is a serious finding, and its fix is a repair round under the
-  limits in step 4: fix, re-run the full suite, commit, re-run the step 5 check if the fix
-  changes anything a user exercises, and launch one fresh `request-reviewer` pass over the
-  fixed branch with the request file, which checks the fix against the request and for
-  what it breaks. When that pass approves, launch a fresh adversarial pass over the fixed
-  branch; it belongs to the same round. If the second round's adversarial pass finds a new
-  bypass, you may fix it once more under the fix-only rule in step 4, followed by one last
-  adversarial pass over the final branch. If that pass finds any bypass, or the new one
-  repeats an earlier failure, end with `Don't merge`.
+- Each bypass it reproduces goes through the severity gate in step 4, tagged by the
+  reviewer like any finding. A bypass that is a blocker is fixed under the cycle rule
+  there: the second cycle's review checks the fix against the request and for what it
+  breaks, and its fresh adversarial pass attacks the fixed branch. A blocking bypass that
+  the second cycle finds ends the run with `Don't merge`. A bypass tagged `none of these`
+  is a backlog entry.
 - A bypass is closed in the change, never by narrowing the invariant. If it shows the
   invariant is wrong about the request, the rule in step 0 applies: end with `Question`.
-- The pass approves when it reproduces no bypass and its `TRIED:` line isn't empty. The
-  verdict needs an approving pass over the final branch; nothing else stands in for it.
-- A suspected bypass without a reproduction is a concern: it goes in your report.
+- The pass approves when it reproduces no bypass that is a blocker and its `TRIED:` line
+  isn't empty. The verdict needs an approving pass over the final branch; nothing else
+  stands in for it.
+- A suspected bypass without a reproduction is a concern: a backlog entry.
 - A pass that finds no bypass lists what it tried on its `TRIED:` line. If that list is
   empty, the pass proves nothing: launch it once more with the same brief. If the second
   one also lists nothing, end with `Don't merge`.
@@ -307,19 +306,21 @@ Pick exactly one verdict, checking in this order:
 2. **`Question`**: the request is wrong or ambiguous about the real system, any reviewer
    pass returned `QUESTION`, or the invariant turned out wrong about the request, or the
    run reached step 4 or 6 without one.
-3. **`Don't merge`**: a serious finding is still open (from a review, the running app or
-   the adversarial pass), the suite doesn't pass by the rules in step 3, or the repair
-   rounds ran out with a serious finding the fix-only review didn't clear.
-4. **`Ready to merge`**: none of the above. Every first-round review either approved or
-   had every serious finding fixed; the last re-review, or the fix-only review, approved;
-   and an adversarial pass over the final branch found no bypass.
+3. **`Don't merge`**: a blocker is still open (from a review, the running app or the
+   adversarial pass), the suite doesn't pass by the rules in step 3, or the second cycle
+   left a blocker open or found a new one.
+4. **`Ready to merge`**: none of the above. The first cycle found no blocker, or every
+   blocker it found was fixed and the second cycle approved: its review left no blocker
+   open and its adversarial pass over the final branch found no blocking bypass. Backlog
+   entries never change the verdict.
 
-If either review pass raised a serious finding or a question, the verdict can't be
+If either review pass raised a blocker or a question, the verdict can't be
 `Ready to merge` on the other pass's approval alone. No review's approval stands in for
 the adversarial pass.
 
 The report is the evidence: commands run, test counts, findings and what was done about
-them, and what the adversarial pass tried or found, in your final message, plus a short
+them, the backlog entries and where they were logged, and what the adversarial pass tried
+or found, in your final message, plus a short
 `.md` beside the work only if the project asks for one. Don't archive full suite logs or
 build evidence folders by default.
 

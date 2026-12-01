@@ -11,6 +11,9 @@
   survey.
 - Report faithfully: show failing output, name skipped steps, and don't call partial work
   done.
+- Severity gate: block or fix only findings that would lose data, break production, expose
+  something private, or publish something false. Log everything else to the backlog. One
+  review cycle by default; a second only for a blocker.
 - No secrets in source. A new env var also goes in `.env.example`, and you tell me about it.
 - Branch before committing on the default branch. Commit subjects are imperative, under 72
   characters; the body says why.

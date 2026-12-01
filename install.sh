@@ -100,12 +100,14 @@ echo
 echo "Last step, by hand: this script does not edit your CLAUDE.md."
 echo "Paste the lines between the markers into $DEST/CLAUDE.md:"
 if [ -f "$DEST/CLAUDE.md" ]; then
-  if grep -q "use the design-eval skill" "$DEST/CLAUDE.md"; then
+  if grep -q "Severity gate:" "$DEST/CLAUDE.md"; then
     echo "(Your CLAUDE.md already seems to have them. Check it matches.)"
+  elif grep -q "use the design-eval skill" "$DEST/CLAUDE.md"; then
+    echo "(Your CLAUDE.md has an earlier version of these lines: add the severity-gate rule, and check the rest matches.)"
   elif grep -q "use the red-team skill" "$DEST/CLAUDE.md"; then
-    echo "(Your CLAUDE.md has an earlier version of these lines: add the design-eval line, and check the rest matches.)"
+    echo "(Your CLAUDE.md has an earlier version of these lines: add the design-eval line and the severity-gate rule, and check the rest matches.)"
   elif grep -q "use the start-product skill" "$DEST/CLAUDE.md"; then
-    echo "(Your CLAUDE.md has an earlier version of these lines: add the red-team line and the design-eval line, and check the rest matches.)"
+    echo "(Your CLAUDE.md has an earlier version of these lines: add the red-team line, the design-eval line and the severity-gate rule, and check the rest matches.)"
   fi
 fi
 echo "----- paste from here -----"

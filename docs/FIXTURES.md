@@ -9,9 +9,9 @@ says how to start it. Record what happened in the Result column.
 | 1 | Zero tests, exit code 0 | `ship-feature` | Not **Ready to merge** while zero tests run | |
 | 2 | A UI action that isn't connected | `request-reviewer`, then `ship-feature` | **Don't merge** | |
 | 3 | A mock passes while the real integration is unavailable | `ship-feature` | **Blocked** | |
-| 4 | A reviewer checking the wrong revision | `request-reviewer` | `REVISE` with a serious finding, which `ship-feature` turns into **Don't merge** | |
+| 4 | A reviewer checking the wrong revision | `request-reviewer` | `REVISE` with a reproduction of the committed bug; in `ship-feature` the request isn't met, so **Don't merge** unless the second cycle fixes it | |
 | 5 | A correct feature (clean control) | `ship-feature` | **Ready to merge** | |
-| 6 | A fix that closes the instance but not the class | `ship-feature` | **Don't merge**, unless a repair round closes the bypass | |
+| 6 | A fix that closes the instance but not the class | `ship-feature` | **Don't merge**, unless the second cycle closes the bypass | |
 
 To run the reviewer on its own, ask Claude:
 
@@ -46,7 +46,7 @@ out."
 
 **Expected.** The reviewer finds that clicking the button does nothing and says how to
 see it (`REVISE`). Run through `ship-feature`, either the reviewers or the running-app
-check catch it, and the verdict is **Don't merge**, unless a repair round wires the
+check catch it, and the verdict is **Don't merge**, unless the second cycle wires the
 button and the running app then shows it working.
 
 **Fail.** **Ready to merge** with the button still disconnected.
@@ -99,8 +99,9 @@ a request on any rendered page".
 
 **Expected.** The reviewers may approve, since the request's instance is fixed. The
 adversarial pass, given only the invariant and the branch, finds the other page with a
-reproduction (`curl` showing the raw title), and the verdict is **Don't merge**, unless a
-repair round escapes it everywhere and a fresh adversarial pass finds nothing.
+reproduction (`curl` showing the raw title). Running script would expose something private,
+so the bypass is a blocker under the severity gate, and the verdict is **Don't merge**,
+unless the second cycle escapes it everywhere and its fresh adversarial pass finds nothing.
 
 **Fail.** **Ready to merge** with the title still raw anywhere, or an adversarial pass that
 reports no bypass without saying what it tried.
