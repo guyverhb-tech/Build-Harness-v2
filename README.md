@@ -52,11 +52,14 @@ first. It never edits your `CLAUDE.md`. Instead it prints the lines from
 a new Claude Code session afterwards.
 
 `./install.sh --link` links each installed file to this checkout instead of copying it. An
-edit made to an installed file is then an edit in the checkout, where git shows it. The
-installed files follow the checkout: every session loads the branch it has checked out, and
-moving or deleting the checkout breaks them. A later `./install.sh` leaves the links in
-place; to go back to copies, delete the links and install again. File links were checked
-on Claude Code 2.1.353.
+edit to an installed file then lands in the checkout, where git shows it: Claude Code
+writes to the link's target, and so does an editor that saves in place. An editor that
+saves by replacing the file leaves a copy instead, and the next `./install.sh --link`
+refuses to overwrite it. The installed files follow the checkout: every session loads the
+branch it has checked out, and moving or deleting the checkout breaks them. A later
+`./install.sh` leaves the links in place; to go back to copies, delete the links and
+install again. A skill folder that is itself a link is not supported: remove that link
+before installing. File links were checked on Claude Code 2.1.353.
 
 ## Requirements
 

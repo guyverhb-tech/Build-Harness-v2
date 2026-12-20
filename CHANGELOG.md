@@ -3,9 +3,11 @@
 ## Unreleased
 
 - `./install.sh --link` links each installed file to the checkout instead of copying it, so
-  an edit made to an installed file shows up in git and can't drift from the repository. It
-  refuses to replace a file that differs unless `--force` is added, which backs the file up
-  first. A copy install never writes through a link it finds: it replaces the link.
+  an edit to an installed file lands in the checkout and shows up in git instead of drifting
+  from the repository. It refuses to replace a file that differs unless `--force` is added,
+  which backs the file up first. A copy install never writes through a file link it finds:
+  it leaves a link whose content matches, and with `--force` replaces one whose content
+  differs, after a backup. A skill folder that is itself a link is not supported.
 
 - `CLAUDE.md.snippet`'s premise rule matches `ship-feature` step 1: a false premise stops
   the build unless the change can close the gap itself. The old line said to stop in every
