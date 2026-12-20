@@ -222,7 +222,7 @@ flat() { tr -s '[:space:]' ' '; }
 # A project rule about the number of reviews can't be read as dropping the adversarial pass:
 # the sentence that step 6 always runs comes after "theirs wins", not before it.
 lane="$(section "$SKILL" "Independent reviews" | flat)"
-if printf '%s' "$lane" | grep -q 'theirs wins\. Step 6 runs in both lanes and under any project rule\.'; then
+if printf '%s' "$lane" | grep -q 'theirs wins\. Step 6 runs in the light lane and the full process under any project rule; only the small lane skips it\.'; then
   ok "ship-feature's light lane says step 6 runs under any project rule, after 'theirs wins'"
 else
   bad "ship-feature's light lane says step 6 runs under any project rule, after 'theirs wins'" "$(printf '%s' "$lane" | grep -o '.\{70\}theirs wins.\{0,70\}')"
@@ -402,6 +402,126 @@ if flat < "$ROOT/docs/USER-GUIDE.md" | grep -q "$FOUR" \
   ok "USER-GUIDE.md describes the severity gate and drops the repair rounds"
 else
   bad "USER-GUIDE.md describes the severity gate and drops the repair rounds" "gate: $(flat < "$ROOT/docs/USER-GUIDE.md" | grep -c "$FOUR"); repair rounds: $(flat < "$ROOT/docs/USER-GUIDE.md" | grep -c -i 'two repair rounds')"
+fi
+
+# --- Rules ported from an installed copy: scope, small lane, premise kinds, parallel passes --
+
+RT="$ROOT/skills/red-team/SKILL.md"
+step3f="$(section "$SKILL" "Implement" | flat)"
+
+# The invariant carries a Scope line saying what it is claimed for. It is fixed like the
+# invariant, and never leaves out a case the request names.
+if printf '%s' "$step0f" | grep -q 'add one line headed `Scope:`' \
+   && printf '%s' "$step0f" | grep -q 'Claim only what this repository.s code can enforce and a test can observe' \
+   && printf '%s' "$step0f" | grep -q 'The scope never leaves out a case the request names' \
+   && printf '%s' "$step0f" | grep -q 'and neither does the `Scope:` line'; then
+  ok "ship-feature step 0 adds a Scope line under the invariant, fixed once written"
+else
+  bad "ship-feature step 0 adds a Scope line under the invariant, fixed once written" "Scope mentions in step 0: $(printf '%s' "$step0f" | grep -o 'Scope:' | wc -l | tr -d ' ')"
+fi
+
+# A case the scope leaves out is a backlog entry, for the lead, the adversarial pass and the
+# reviewer alike; the reviewer raises it only when the request names it or real input reaches it.
+if printf '%s' "$lane" | grep -q '\*\*Outside the scope\.\*\*' \
+   && printf '%s' "$lane" | grep -q 'it never reopens the invariant and never blocks' \
+   && printf '%s' "$advf" | grep -q 'A case the `Scope:` line leaves out is not a bypass' \
+   && printf '%s' "$advf" | grep -q 'break the invariant inside its scope' \
+   && flat < "$REVIEWER" | grep -q 'A line headed `Scope:` under the invariant says what it is claimed for' \
+   && flat < "$REVIEWER" | grep -q 'marked `outside scope`' \
+   && flat < "$REVIEWER" | grep -q 'a reproduction that says how real input gets there'; then
+  ok "a case outside the Scope line is a backlog entry in ship-feature and a CONCERN in request-reviewer"
+else
+  bad "a case outside the Scope line is a backlog entry in ship-feature and a CONCERN in request-reviewer" "step 4: $(printf '%s' "$lane" | grep -c 'Outside the scope'); step 6: $(printf '%s' "$advf" | grep -c 'is not a bypass'); reviewer: $(flat < "$REVIEWER" | grep -c 'outside scope')"
+fi
+
+# No third fix of one kind: a request that repeats a fix that has failed twice ends in
+# Question before anything is built, and a second cycle that meets the same blocker says so.
+if printf '%s' "$step0f" | grep -q 'don.t build a third fix of that kind' \
+   && printf '%s' "$step0f" | grep -q 'End with `Question`; nothing is built' \
+   && printf '%s' "$lane" | grep -q 'one more fix of that kind won.t close it' \
+   && printf '%s' "$verdictf" | grep -q 'the request repeats a kind of fix that has already failed twice'; then
+  ok "ship-feature refuses a third fix of a kind that has failed twice"
+else
+  bad "ship-feature refuses a third fix of a kind that has failed twice" "step 0: $(printf '%s' "$step0f" | grep -c 'third fix'); step 4: $(printf '%s' "$lane" | grep -c 'one more fix of that kind'); verdict: $(printf '%s' "$verdictf" | grep -c 'failed twice')"
+fi
+
+# A false premise is one of two kinds: building would be pointless, or the change can close
+# the gap itself. The second is built, and the reviewer doesn't answer it with QUESTION.
+if printf '%s' "$step1f" | grep -q '\*\*Building would be pointless\.\*\*' \
+   && printf '%s' "$step1f" | grep -q '\*\*The change can close the gap itself\.\*\*' \
+   && printf '%s' "$step1f" | grep -q 'leave anything that alters a database or a live system unapplied for the user' \
+   && printf '%s' "$step1f" | grep -q 'If you can.t tell which it is, treat it as the first' \
+   && printf '%s' "$lane" | grep -q 'in a way the change can.t close itself' \
+   && flat < "$REVIEWER" | grep -q 'A gap the change could close itself, such as a missing column it could add, is a missing requirement or a SERIOUS finding, not a `QUESTION`'; then
+  ok "a false premise the change can close itself is built, not answered with a question"
+else
+  bad "a false premise the change can close itself is built, not answered with a question" "step 1 kinds: $(printf '%s' "$step1f" | grep -c 'Building would be pointless')/$(printf '%s' "$step1f" | grep -c 'The change can close the gap itself'); reviewer: $(flat < "$REVIEWER" | grep -c 'A gap the change could close itself')"
+fi
+
+# The small lane: one review, no adversarial pass, and a state line that says so. It is bounded
+# by size and by what the change touches, and the description names it.
+if printf '%s' "$lane" | grep -q '\*\*Small lane\.\*\*' \
+   && printf '%s' "$lane" | grep -q 'the finished diff adds fewer than about 250 lines of source outside tests' \
+   && printf '%s' "$lane" | grep -q 'launch `request-reviewer` \*\*once\*\*' \
+   && printf '%s' "$lane" | grep -q 'There is no step 6' \
+   && printf '%s' "$lane" | grep -q 'a diff that has outgrown the lane moves to the full rules' \
+   && printf '%s' "$advf" | grep -q 'This pass is required everywhere but the small lane' \
+   && printf '%s' "$verdictf" | grep -q 'In the small lane: the one review approved' \
+   && printf '%s' "$verdictf" | grep -q 'small lane, one review, no adversarial pass' \
+   && sed -n '3p' "$SKILL" | grep -q 'once for a small or internal change, twice otherwise'; then
+  ok "ship-feature has a small lane: one review, no adversarial pass, named in the state line"
+else
+  bad "ship-feature has a small lane: one review, no adversarial pass, named in the state line" "step 4: $(printf '%s' "$lane" | grep -c 'Small lane'); step 6: $(printf '%s' "$advf" | grep -c 'small lane'); verdict: $(printf '%s' "$verdictf" | grep -c 'small lane'); description: $(sed -n '3p' "$SKILL" | grep -c 'small')"
+fi
+
+# Independent work runs together: the suite, typecheck and lint; the reviews, the running-app
+# check and the adversarial pass; start-product's source checks. No verdict before every pass
+# has reported.
+if printf '%s' "$step3f" | grep -q 'Run the suite, typecheck and lint at the same time' \
+   && printf '%s' "$lane" | grep -q '\*\*Run the cycle.s parts together\.\*\*' \
+   && printf '%s' "$lane" | grep -q 'never end the turn while one is still running' \
+   && printf '%s' "$advf" | grep -q 'in the same message as the step 4 reviews' \
+   && section "$SP" "Check external data before any design" | flat | grep -q 'Check them at the same time, as independent calls in one message'; then
+  ok "ship-feature and start-product run independent checks and passes at the same time"
+else
+  bad "ship-feature and start-product run independent checks and passes at the same time" "step 3: $(printf '%s' "$step3f" | grep -c 'at the same time'); step 4: $(printf '%s' "$lane" | grep -c 'parts together'); step 6: $(printf '%s' "$advf" | grep -c 'same message'); start-product: $(section "$SP" 'Check external data before any design' | flat | grep -c 'at the same time')"
+fi
+
+# A review that skips its real-system check is launched once more; a second skip ends the run.
+if printf '%s' "$lane" | grep -q 'If the second one skips the check too, end with `Don.t merge`' \
+   && printf '%s' "$lane" | grep -q 'This holds in every lane' \
+   && printf '%s' "$verdictf" | grep -q 'a review skipped its real-system check twice'; then
+  ok "ship-feature ends in Don't merge when a review skips its real-system check twice"
+else
+  bad "ship-feature ends in Don't merge when a review skips its real-system check twice" "step 4: $(printf '%s' "$lane" | grep -c 'skips the check too'); verdict: $(printf '%s' "$verdictf" | grep -c 'check twice')"
+fi
+
+# The reviewer judges a bypassed control by what it protects once deployed, not by the test data.
+if flat < "$REVIEWER" | grep -q 'A bypass of a control that protects data or accounts' \
+   && flat < "$REVIEWER" | grep -q 'judge it by what the control protects once deployed, not by what the test data holds'; then
+  ok "request-reviewer tags a bypassed data or account control as expose something private"
+else
+  bad "request-reviewer tags a bypassed data or account control as expose something private" "$(flat < "$REVIEWER" | grep -c 'A bypass of a control')"
+fi
+
+# red-team makes no request to a live deployment that isn't the user's to test, and its
+# attackers return a compact report with no fixed word count.
+if section "$RT" "Settle the target" | flat | grep -q 'settle whether the live deployment is the user.s to test' \
+   && section "$RT" "Settle the target" | flat | grep -q 'make no request to the live URL, give the attackers no live URL' \
+   && section "$RT" "Launch three attackers" | flat | grep -q 'Return a compact report, and leave out how you worked' \
+   && ! grep -q 'Return under 1,800 words' "$RT"; then
+  ok "red-team asks before testing a deployment that isn't the user's, and takes compact attacker reports"
+else
+  bad "red-team asks before testing a deployment that isn't the user's, and takes compact attacker reports" "ownership: $(section "$RT" 'Settle the target' | flat | grep -c 'live deployment'); compact: $(grep -c 'Return a compact report' "$RT"); word count: $(grep -c '1,800' "$RT")"
+fi
+
+# The user guide and the README describe the scope line and the small lane.
+if flat < "$ROOT/docs/USER-GUIDE.md" | grep -q '`Scope:` line' \
+   && flat < "$ROOT/docs/USER-GUIDE.md" | grep -q 'A small change' \
+   && flat < "$ROOT/README.md" | grep -q 'one for a small change'; then
+  ok "USER-GUIDE.md and README.md describe the scope line and the small lane"
+else
+  bad "USER-GUIDE.md and README.md describe the scope line and the small lane" "guide scope: $(flat < "$ROOT/docs/USER-GUIDE.md" | grep -c 'Scope:'); guide small: $(flat < "$ROOT/docs/USER-GUIDE.md" | grep -c 'A small change'); readme: $(flat < "$ROOT/README.md" | grep -c 'one for a small change')"
 fi
 
 # --- Published files ---------------------------------------------------------------------
