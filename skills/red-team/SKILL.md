@@ -28,6 +28,12 @@ Find, from the arguments, the conversation, the brief and the README:
 If the audience isn't stated anywhere, ask once with AskUserQuestion, offering the likely
 readers as options. Everything else you can find yourself.
 
+If the product is deployed, settle whether the live deployment is the user's to test. It is
+when the repository's own configuration or documentation deploys to that URL, or the user
+says they own it or have permission to test it. Otherwise ask once before any request to
+it. Without a yes, make no request to the live URL, give the attackers no live URL, and
+list the live checks under **Not checked** in the report.
+
 ## 2. Read it yourself first
 
 Before launching anyone, read the README and brief, the pages or output a user sees, and
@@ -103,7 +109,8 @@ Put these rules of engagement in every brief, word for word:
 - Never use Claude in Chrome or any tool that drives the user's own browser.
 - Every high-severity finding carries evidence: a command and its output, a URL and its
   status, or a file:line with the data that contradicts it. No style or generic advice.
-- Return under 1,800 words:
+- Return a compact report, and leave out how you worked. Save long command output beside
+  your scratch scripts and cite its path instead of pasting it. The report holds:
   - findings ranked by how much they would change the audience's trust, each with
     severity (high, medium or low), evidence and a proportionate fix;
   - a short list of what you checked and found sound;

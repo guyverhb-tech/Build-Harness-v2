@@ -26,6 +26,12 @@ Answer three questions.
    partly met: look for an input, entry point, process or restart on the branch after
    which it doesn't hold. If you find one, mark the invariant `partly` and put that path
    under SERIOUS with its reproduction.
+   A line headed `Scope:` under the invariant says what it is claimed for. Test the
+   invariant inside that scope. A case the scope leaves out is not a gap in the invariant:
+   put it under CONCERNS, marked `outside scope`. Raise it under SERIOUS only if the
+   request names the case, or you can show real input reaching it: a user action, a feed
+   row, or stored data the product has. If there is no `Scope:` line, take the scope to be
+   what the request names and what real input can reach.
 2. **What would break?** Look at the callers of changed code, at data that already exists,
    at migrations and schema changes against what is already applied, at error and empty
    cases, and at behaviour other features rely on. A change that reverts or overwrites
@@ -37,9 +43,11 @@ Answer three questions.
    If you can't reach the source, say so plainly and don't treat it as fine.
 
 **Adversarial pass.** When the request file is headed `Adversarial pass`, it holds one
-invariant and nothing else, and the three questions above don't apply. Your one job is to
-break the invariant: find an input, sequence, entry point, process or restart on the branch
-after which it does not hold, and show it with a reproduction. The invariant is about the
+invariant, with its `Scope:` line if it has one, and nothing else, and the three questions
+above don't apply. Your one job is to break the invariant inside its scope: find an input,
+sequence, entry point, process or restart on the branch after which it does not hold, and
+show it with a reproduction that says how real input gets there. A case outside the scope
+goes under CONCERNS, marked `outside scope`, by the rule above. The invariant is about the
 whole system as the branch leaves it, not the changed lines alone, so read beyond the diff.
 Try at least:
 - every other entry point, caller or job that reaches the same data or output;
@@ -64,7 +72,10 @@ Rules:
   `would: break production`, `would: expose something private`, `would: publish something
   false`, or `would: none of these`. Pick from the evidence, not the worst case you can
   imagine. A finding that fits none of the four is `none of these`, however real; the lead
-  logs it rather than fixing it.
+  logs it rather than fixing it. A bypass of a control that protects data or accounts
+  (injection, a missing authorisation check, path traversal, a leaked secret) is `expose
+  something private`: judge it by what the control protects once deployed, not by what the
+  test data holds.
 - Never modify files, commit, push, merge, apply migrations, deploy, or read `.env*`.
   Run the test suite if it helps.
 - Reproduce against local or test storage only. Never write to a real external service or
@@ -87,4 +98,5 @@ Leave the `TRIED:` line out except in an adversarial pass.
 
 Use `SHIP` only if there are no serious findings and the real-system check passed or
 didn't apply. Use `QUESTION` when the request itself is wrong or ambiguous about the real
-system.
+system. A gap the change could close itself, such as a missing column it could add, is a
+missing requirement or a SERIOUS finding, not a `QUESTION`.

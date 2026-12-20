@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Rules that had lived only in an installed copy are in the repo, so an install can't drop
+  them:
+  - `ship-feature` step 0 adds a `Scope:` line under the invariant: what the claim covers
+    and what it leaves out. The reviewers and the adversarial pass test the invariant inside
+    it. A case outside it is a backlog entry unless the request names it or real input
+    reaches it. A request that repeats a kind of fix that has failed twice ends in
+    `Question` before anything is built.
+  - Step 1 sorts a false premise into two kinds. Where building would be pointless, the run
+    ends in `Question`. Where the change can close the gap itself, it is built and the
+    report says so first.
+  - A small lane: one module, parser or set of functions with its tests, under about 250
+    added lines, touching nothing sensitive or newly public. It gets one review and no
+    adversarial pass, and the state line says so.
+  - The reviews, the running-app check and the adversarial pass start together. So do the
+    suite, typecheck and lint, and `start-product`'s source checks. A review that skips its
+    real-system check twice ends the run with `Don't merge`.
+  - `request-reviewer` reads the `Scope:` line, tags a bypassed data or account control
+    `expose something private`, and reports a gap the change could close as a missing
+    requirement, not a `QUESTION`.
+  - `red-team` asks once before any request to a deployment that isn't clearly the user's
+    to test, and its attackers return a compact report with no fixed word count.
+  - `tests/check.sh` checks each of these.
+
 - Severity gate, as a rule in `CLAUDE.md.snippet` and in `ship-feature`: block or fix only a
   finding that would lose data, break production, expose something private, or publish
   something false. Everything else, including a reproduced finding outside those four, is

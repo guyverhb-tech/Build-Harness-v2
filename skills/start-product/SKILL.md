@@ -31,7 +31,8 @@ Stop interviewing when every remaining ambiguity is one you can decide and recor
 
 ## 2. Check external data before any design
 
-List every external API, dataset or service the product depends on. For each one:
+List every external API, dataset or service the product depends on. Check them at the
+same time, as independent calls in one message, not one source after another. For each one:
 - Call the live source (the API, the database read-only, or a specific URL) for real
   cases the product will actually serve. Don't rely on its documentation alone.
 - Confirm it has the fields and coverage the product needs: which fields exist, their

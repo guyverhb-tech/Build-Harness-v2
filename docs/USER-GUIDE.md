@@ -21,8 +21,13 @@
 ("add a dark mode toggle", "fix the empty-list crash"). The `ship-feature` skill:
 1. Checks the request against the real data source, if it depends on one, and writes one
    line saying what must hold once the change is in: the class of problem, not only the
-   case you named. That line is fixed for the run; if it turns out wrong about your
-   request, the run ends with a question for you. For a change to what you'd see or hear,
+   case you named. Under it goes a `Scope:` line saying what that claim covers and what it
+   leaves out; a case outside the scope is logged to the backlog. Both lines are fixed for
+   the run; if either turns out wrong about your request, the run ends with a question for
+   you. If the request assumed something that isn't there and the change can add it, that
+   is built too and the report says so first. If two earlier runs fixed the same kind of
+   fault and a review found another case each time, the run ends with a question and a
+   recommendation, not a third fix. For a change to what you'd see or hear,
    it also writes a walkthrough of what the user will meet, and stops with a question if
    that would disappoint. A change to what a model is told, its output schema or its
    scoring goes through `design-eval` first.
@@ -36,13 +41,18 @@
    only when the first found a blocker: the fix is reviewed again and attacked again, and
    that is the last. A light-lane change, one that can't alter what a user sees or hears,
    what a model is told, or what is stored about a person, gets one reviewer instead of two.
+   A small change gets one reviewer and no step 6: one module, parser or set of functions
+   with its tests, under about 250 added lines outside tests, touching none of sign-in or
+   permissions, payments, personal data, what a model is told or how its output is scored,
+   a migration that changes existing data, or anything an audience sees for the first time.
 5. Launches the app and tries the change the way a user would: `curl` for routes, and a
    headless browser under a hard time limit for what a page renders. It never drives your
    own browser. A light-lane change with nothing a user could exercise skips this step,
    and the verdict says so.
-6. Has a third reviewer, given only that one line and the branch, try to break it with a
-   reproduction. Each bypass goes through the same gate: a blocking one is fixed within the
-   same cycle rule, and the rest go to the backlog.
+6. Has a third reviewer, given only those two lines and the branch, try to break the
+   invariant inside its scope with a reproduction. Each bypass goes through the same gate:
+   a blocking one is fixed within the same cycle rule, and the rest go to the backlog. The
+   reviews, this pass and the running-app check start together.
 7. Stops with a one-line verdict. Nothing is merged, pushed or deployed.
 
 When you're happy, merge the branch yourself. The next "next" picks up from there.
@@ -50,7 +60,9 @@ When you're happy, merge the branch yourself. The next "next" picks up from ther
 **Before you show it.** When a product, demo or site is about to go in front of its
 audience for the first time, or a release will change its headline claims or how people
 get in, say "red team it". The `red-team` skill:
-1. Reads the product, its claims and the code behind each one.
+1. Reads the product, its claims and the code behind each one. If the product is deployed
+   and the deployment isn't clearly yours to test, it asks once before sending it any
+   request.
 2. Builds the pages the audience will see in a clean copy of the deployed branch, so your
    working copy is untouched.
 3. Sends three attackers in parallel: one recomputes every headline number and looks for
@@ -84,8 +96,8 @@ only steps 1, 5 and 7.
 | Verdict | What it means | What to do |
 | --- | --- | --- |
 | **Ready to merge** | Tests pass for real, no review left a blocker open (or the blockers were fixed and re-reviewed), a reviewer told to break the change found no blocking bypass, and the live data matched. Anything logged to the backlog is listed in the report. | Look at the branch if you like, then merge it. |
-| **Don't merge** | A blocker is still open, the tests don't genuinely pass, or the second review cycle wasn't enough. The line says what's wrong. | Read the problem. Ask for a fix in a new request, or drop the branch. |
-| **Question** | The request is wrong or unclear about the real system, the one-line invariant written from it turned out wrong or was never written, or a reviewer asked a question only you can answer. | Answer it, usually by correcting or narrowing the request, then ask again. |
+| **Don't merge** | A blocker is still open, the tests don't genuinely pass, a review twice skipped its check against the real system, or the second review cycle wasn't enough. The line says what's wrong. | Read the problem. Ask for a fix in a new request, or drop the branch. |
+| **Question** | The request is wrong or unclear about the real system in a way the change can't close itself, it repeats a kind of fix that has already failed twice, the one-line invariant or its scope turned out wrong or was never written, or a reviewer asked a question only you can answer. | Answer it, usually by correcting or narrowing the request, then ask again. |
 | **Blocked** | Something the change depends on couldn't be reached, so it can't be checked against the real thing. | Make the service reachable (network, credentials, the service being up) and run it again. |
 
 ## What "State:" means
@@ -98,6 +110,7 @@ State: built and tested; checked in the running app; not merged; not deployed.
 
 - **built and tested**: the branch exists and its tests genuinely ran and passed.
   `nothing built` means it stopped before writing code, usually on a Question.
+- **small lane, one review, no adversarial pass**: the change went through the small lane.
 - **checked in the running app**: the app was launched and the change tried by hand.
   `not checked in the running app: <why>` means it couldn't launch, no headless browser
   was available, or the change writes data and the app wasn't on local or test storage. The verdict can still be Ready to
