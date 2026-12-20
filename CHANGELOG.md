@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Merging and pushing follow the user's standing instructions. `ship-feature` and
+  `start-product` no longer forbid them outright. With no instruction that allows it they
+  do neither, as before, and `CLAUDE.md.snippet` still says never. Where a user's own
+  instructions allow it, `ship-feature` may push, and merges only on `Ready to merge` once
+  every condition the user set is met; the state line then reads
+  `merged into <default branch>`. Deploying and applying a migration stay forbidden.
+  `start-product` runs its clean-clone check whether or not the branch is pushed, and names
+  only the bundled `/run` as the reader of the launch recipe.
+
 - Rules that had lived only in an installed copy are in the repo, so an install can't drop
   them:
   - `ship-feature` step 0 adds a `Scope:` line under the invariant: what the claim covers

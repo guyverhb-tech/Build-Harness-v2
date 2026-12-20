@@ -1,6 +1,6 @@
 ---
 name: ship-feature
-description: "Use when the user asks to build, add, fix or change a feature in an existing project, or says 'next' or 'build the next slice'. Builds the change test-first on a new branch, checks it against the live source and in the running app, has it reviewed independently (once for a small or internal change, twice otherwise) and, outside the small lane, attacked against the request's invariant, and stops without merging. Not for edits that can't change behaviour (typos, comments, docs wording, formatting); make those directly on a branch."
+description: "Use when the user asks to build, add, fix or change a feature in an existing project, or says 'next' or 'build the next slice'. Builds the change test-first on a new branch, checks it against the live source and in the running app, has it reviewed independently (once for a small or internal change, twice otherwise) and, outside the small lane, attacked against the request's invariant. Ends with a one-line verdict, and merges only where the user's standing instructions allow it. Not for edits that can't change behaviour (typos, comments, docs wording, formatting); make those directly on a branch."
 argument-hint: "[request]"
 ---
 
@@ -385,7 +385,11 @@ invariant, so the user can state or confirm one and the next run starts from the
 
 ## 7. Stop
 
-Don't merge, push, deploy or apply a migration. Leave the branch as it is.
+Don't deploy or apply a migration. Pushing and merging are the user's to allow: with no
+standing instruction from them that allows it, do neither, and leave the branch as it is.
+Where their instructions allow it, you may push the branch, and you may merge it only
+after step 8 gives `Ready to merge` and every condition they set is met, such as their
+approval of published wording.
 
 ## 8. Verdict
 
@@ -418,8 +422,11 @@ build evidence folders by default.
 End with exactly this line, and nothing after it:
 
 ```
-<Ready to merge | Don't merge | Question | Blocked> — <branch>: <the problem in plain words, or "no open problems">. State: built and tested; <checked in the running app | not checked in the running app: <why>>; not merged; not deployed.
+<Ready to merge | Don't merge | Question | Blocked> — <branch>: <the problem in plain words, or "no open problems">. State: built and tested; <checked in the running app | not checked in the running app: <why>>; <merged into <default branch> | not merged>; not deployed.
 ```
+
+The verdict word doesn't change when you merge: a merged run still reads `Ready to merge`,
+and its state says `merged into <default branch>`.
 
 If nothing was built, because the verdict came before step 2, the state reads
 `State: nothing built; not merged; not deployed.` In the small lane, the state begins

@@ -93,7 +93,8 @@ This is a small sample from a single repository, not a benchmark.
 
 ## Limitations
 
-- It never merges, pushes or deploys. You do those.
+- It never deploys or applies a migration. It merges and pushes only if your own standing
+  instructions say it may; with the shipped `CLAUDE.md.snippet` it does neither.
 - The running-app check skips anything that writes data unless the app runs against local
   or test storage. It never drives your own browser.
 - `red-team` runs before a first showing or a release that changes the headline claims, or

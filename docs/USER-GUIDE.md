@@ -53,9 +53,11 @@
    invariant inside its scope with a reproduction. Each bypass goes through the same gate:
    a blocking one is fixed within the same cycle rule, and the rest go to the backlog. The
    reviews, this pass and the running-app check start together.
-7. Stops with a one-line verdict. Nothing is merged, pushed or deployed.
+7. Stops with a one-line verdict. Nothing is deployed. Nothing is merged or pushed either,
+   unless your own standing instructions say it may; the shipped snippet says never.
 
-When you're happy, merge the branch yourself. The next "next" picks up from there.
+When you're happy, merge the branch yourself, unless the state line says it was merged.
+The next "next" picks up from there.
 
 **Before you show it.** When a product, demo or site is about to go in front of its
 audience for the first time, or a release will change its headline claims or how people
@@ -115,7 +117,9 @@ State: built and tested; checked in the running app; not merged; not deployed.
   `not checked in the running app: <why>` means it couldn't launch, no headless browser
   was available, or the change writes data and the app wasn't on local or test storage. The verdict can still be Ready to
   merge, but try it yourself before merging.
-- **not merged; not deployed**: always true. Merging and deploying are yours.
+- **not merged**: the default. It reads `merged into <branch>` only when your own standing
+  instructions let it merge without asking and the verdict was Ready to merge.
+- **not deployed**: always true. Deploying is yours.
 
 ## Small edits skip all this
 

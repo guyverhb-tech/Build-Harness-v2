@@ -111,8 +111,8 @@ Build it on a new branch. Slice 1 has:
 Run test and build locally and show them passing. The tests pass only if they actually
 ran: zero tests, unexpected skips and collection errors don't count. Commit.
 
-Don't push. Instead, once the CI workflow is written and committed, check it from a clean
-clone:
+Once the CI workflow is written and committed, check it from a clean clone, whether or
+not the branch will be pushed:
 - If the build or tests need environment variables, make sure `.env.example` exists and
   is committed before cloning. If it doesn't exist, create it with **placeholder values
   only**, never a real secret. Make each placeholder syntactically valid, so it fails at
@@ -133,8 +133,8 @@ clone:
 
 Once slice 1 builds, record how to run the app as a project skill at
 `.claude/skills/run-<project-name>/SKILL.md`, where `<project-name>` is the package name,
-or the folder name in lowercase kebab-case. That is the path the bundled `/run` and
-`/verify` look for, and `ship-feature` uses the same recipe.
+or the folder name in lowercase kebab-case. That is the path the bundled `/run` looks for,
+and `ship-feature` uses the same recipe.
 
 The skill contains:
 - frontmatter: `name: run-<project-name>`, and a description saying it installs and
@@ -152,7 +152,8 @@ the recipe and launch again. If the app only fails because a real service or sec
 missing, the recipe stands; record which variables it needs.
 
 Commit the recipe on the slice 1 branch. Set slice 1's `Status:` to `built on <branch>`.
-Don't merge, push or deploy.
+Don't deploy. Merge and push only where the user's standing instructions allow it;
+otherwise leave the branch as it is.
 
 ## 8. Stop and report
 
@@ -163,6 +164,6 @@ Brief: <what the brief commits to, one sentence>
 Premises: <any that failed or are shaky, and why — or "all checked against live sources">
 Architecture: <one sentence>
 Backlog: <n> slices
-CI: <Clean-clone build passes; CI workflow written, not yet run remotely | Clean-clone build needs <VAR>[, <VAR>…] to complete | Clean-clone build fails: <reason>>
+CI: <Clean-clone build passes; CI workflow written, <not yet run remotely | run remotely: <result>> | Clean-clone build needs <VAR>[, <VAR>…] to complete | Clean-clone build fails: <reason>>
 Launch: <recipe at .claude/skills/run-<project-name>/, launched from a clean clone | recipe written; launch needs <VAR>[, <VAR>…] | could not launch: <reason>>
 ```
