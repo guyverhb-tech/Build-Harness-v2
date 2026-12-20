@@ -1,7 +1,8 @@
 ## Rules
 
 - Before building anything that depends on an external system or real data, check the
-  request against the live source (API, database or URL) and stop if the premise is false.
+  request against the live source (API, database or URL). If the premise is false, stop,
+  unless the change can close the gap itself; then build it and say so first.
 - Write failing tests before implementing. Never weaken, skip or delete a test to get green.
 - Never push, merge, deploy, apply a migration, run deployment or database tools against
   production, or read .env* other than .env.example unless I ask.

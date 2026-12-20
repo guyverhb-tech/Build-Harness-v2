@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- `./install.sh --link` links each installed file to the checkout instead of copying it, so
+  an edit made to an installed file shows up in git and can't drift from the repository. It
+  refuses to replace a file that differs unless `--force` is added, which backs the file up
+  first. A copy install never writes through a link it finds: it replaces the link.
+
+- `CLAUDE.md.snippet`'s premise rule matches `ship-feature` step 1: a false premise stops
+  the build unless the change can close the gap itself. The old line said to stop in every
+  case. `install.sh` tells a user whose `CLAUDE.md` has the old line to update it.
+
+- `design-eval`'s stopping rule sends review findings through the severity gate. It replaces
+  the audience question ("thirty seconds or fifteen minutes"), a second gate for the same
+  decision: it let through a visible nit the gate logs, and dropped an unseen method flaw
+  that changes a published figure, which the gate blocks.
+
 - Merging and pushing follow the user's standing instructions. `ship-feature` and
   `start-product` no longer forbid them outright. With no instruction that allows it they
   do neither, as before, and `CLAUDE.md.snippet` still says never. Where a user's own

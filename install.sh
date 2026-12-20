@@ -3,6 +3,8 @@
 #
 #   ./install.sh           install; refuse if a file you already have would change
 #   ./install.sh --force   replace changed files, backing each one up first
+#   ./install.sh --link    link each file to this checkout instead of copying it, so an
+#                          edit to an installed file is an edit here; --force works with it
 #
 # Files go into your Claude Code config directory: $CLAUDE_CONFIG_DIR if you set it,
 # otherwise ~/.claude. This script never edits your CLAUDE.md. It prints the lines to
@@ -10,20 +12,19 @@
 set -euo pipefail
 
 usage() {
-  sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 FORCE=0
-case "${1:-}" in
-  "") ;;
-  --force) FORCE=1 ;;
-  -h|--help) usage; exit 0 ;;
-  *) echo "install.sh: unknown option '$1'" >&2; usage >&2; exit 2 ;;
-esac
-if [ "$#" -gt 1 ]; then
-  echo "install.sh: takes at most one option" >&2
-  exit 2
-fi
+LINK=0
+for arg in "$@"; do
+  case "$arg" in
+    --force) FORCE=1 ;;
+    --link) LINK=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "install.sh: unknown option '$arg'" >&2; usage >&2; exit 2 ;;
+  esac
+done
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
@@ -58,7 +59,13 @@ for f in $FILES; do
   fi
 done
 
+# True when the installed file is already a link to this checkout's copy.
+linked_here() {
+  [ -L "$DEST/$1" ] && [ "$(readlink "$DEST/$1")" = "$SRC/$1" ]
+}
+
 # Decide everything before touching anything, so a refusal leaves nothing half-installed.
+# A link is compared by the content it leads to.
 conflicts=""
 for f in $FILES; do
   if [ -e "$DEST/$f" ] && ! cmp -s "$SRC/$f" "$DEST/$f"; then
@@ -83,17 +90,34 @@ if [ -n "$conflicts" ]; then
 fi
 
 for f in $FILES; do
-  if [ -e "$DEST/$f" ] && cmp -s "$SRC/$f" "$DEST/$f"; then
+  if [ "$LINK" -eq 1 ]; then
+    if linked_here "$f"; then
+      echo "unchanged  $DEST/$f"
+      continue
+    fi
+  elif [ -e "$DEST/$f" ] && cmp -s "$SRC/$f" "$DEST/$f"; then
     echo "unchanged  $DEST/$f"
     continue
   fi
   mkdir -p "$(dirname "$DEST/$f")"
-  cp "$SRC/$f" "$DEST/$f"
-  echo "installed  $DEST/$f"
+  # Remove what is there first: copying onto a link would write through it, into whatever
+  # checkout it points at.
+  rm -f "$DEST/$f"
+  if [ "$LINK" -eq 1 ]; then
+    ln -s "$SRC/$f" "$DEST/$f"
+    echo "linked     $DEST/$f"
+  else
+    cp "$SRC/$f" "$DEST/$f"
+    echo "installed  $DEST/$f"
+  fi
 done
 
 if [ -n "$backup" ]; then
   echo "Backed up the files it replaced to $backup"
+fi
+if [ "$LINK" -eq 1 ]; then
+  echo "The installed files are links into $SRC and follow this checkout: every session"
+  echo "loads whatever branch it has checked out, and moving or deleting it breaks them."
 fi
 
 echo
@@ -101,13 +125,17 @@ echo "Last step, by hand: this script does not edit your CLAUDE.md."
 echo "Paste the lines between the markers into $DEST/CLAUDE.md:"
 if [ -f "$DEST/CLAUDE.md" ]; then
   if grep -q "Severity gate:" "$DEST/CLAUDE.md"; then
-    echo "(Your CLAUDE.md already seems to have them. Check it matches.)"
+    if grep -q "close the gap itself" "$DEST/CLAUDE.md"; then
+      echo "(Your CLAUDE.md already seems to have them. Check it matches.)"
+    else
+      echo "(Your CLAUDE.md has an earlier version of these lines: update the premise rule (the first rule), and check the rest matches.)"
+    fi
   elif grep -q "use the design-eval skill" "$DEST/CLAUDE.md"; then
-    echo "(Your CLAUDE.md has an earlier version of these lines: add the severity-gate rule, and check the rest matches.)"
+    echo "(Your CLAUDE.md has an earlier version of these lines: add the severity-gate rule, update the premise rule (the first rule), and check the rest matches.)"
   elif grep -q "use the red-team skill" "$DEST/CLAUDE.md"; then
-    echo "(Your CLAUDE.md has an earlier version of these lines: add the design-eval line and the severity-gate rule, and check the rest matches.)"
+    echo "(Your CLAUDE.md has an earlier version of these lines: add the design-eval line and the severity-gate rule, update the premise rule (the first rule), and check the rest matches.)"
   elif grep -q "use the start-product skill" "$DEST/CLAUDE.md"; then
-    echo "(Your CLAUDE.md has an earlier version of these lines: add the red-team line, the design-eval line and the severity-gate rule, and check the rest matches.)"
+    echo "(Your CLAUDE.md has an earlier version of these lines: add the red-team line, the design-eval line and the severity-gate rule, update the premise rule (the first rule), and check the rest matches.)"
   fi
 fi
 echo "----- paste from here -----"

@@ -51,6 +51,13 @@ first. It never edits your `CLAUDE.md`. Instead it prints the lines from
 [CLAUDE.md.snippet](CLAUDE.md.snippet) for you to paste into `~/.claude/CLAUDE.md`. Start
 a new Claude Code session afterwards.
 
+`./install.sh --link` links each installed file to this checkout instead of copying it. An
+edit made to an installed file is then an edit in the checkout, where git shows it. The
+installed files follow the checkout: every session loads the branch it has checked out, and
+moving or deleting the checkout breaks them. A later `./install.sh` leaves the links in
+place; to go back to copies, delete the links and install again. File links were checked
+on Claude Code 2.1.353.
+
 ## Requirements
 
 Claude Code 2.1.271 or later, with a Claude subscription or API access.
