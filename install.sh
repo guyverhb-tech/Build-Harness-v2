@@ -59,9 +59,11 @@ for f in $FILES; do
   fi
 done
 
-# True when the installed file is already a link to this checkout's copy.
-linked_here() {
-  [ -L "$DEST/$1" ] && [ "$(readlink "$DEST/$1")" = "$SRC/$1" ]
+# True when the installed path already is this checkout's file: a link to it, or a path
+# inside a folder that is itself a link into the checkout. Removing it would remove the
+# checkout's own file.
+follows_checkout() {
+  [ "$DEST/$1" -ef "$SRC/$1" ]
 }
 
 # Decide everything before touching anything, so a refusal leaves nothing half-installed.
@@ -91,7 +93,7 @@ fi
 
 for f in $FILES; do
   if [ "$LINK" -eq 1 ]; then
-    if linked_here "$f"; then
+    if follows_checkout "$f"; then
       echo "unchanged  $DEST/$f"
       continue
     fi
