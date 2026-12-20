@@ -55,9 +55,80 @@ out="$(CLAUDE_CONFIG_DIR="$WORK/upgrade2" "$ROOT/install.sh" 2>&1)"
 if printf '%s' "$out" | grep -q 'design-eval line' && ! printf '%s' "$out" | grep -q 'red-team line'; then ok "install.sh tells a user with the red-team line to add the design-eval line"
 else bad "install.sh tells a user with the red-team line to add the design-eval line" "$(printf '%s\n' "$out" | grep '^(' )"; fi
 out="$(CLAUDE_CONFIG_DIR="$WORK/current" "$ROOT/install.sh" 2>&1)"
-if printf '%s' "$out" | grep -q 'already seems to have them' && ! printf '%s' "$out" | grep -q -E 'red-team line|design-eval line|severity-gate rule'; then
+if printf '%s' "$out" | grep -q 'already seems to have them' && ! printf '%s' "$out" | grep -q -E 'red-team line|design-eval line|severity-gate rule|premise rule'; then
   ok "install.sh says a current CLAUDE.md already has the lines"
 else bad "install.sh says a current CLAUDE.md already has the lines" "$(printf '%s\n' "$out" | grep '^(' )"; fi
+
+# --- Link mode ---------------------------------------------------------------------------
+
+# ./install.sh --link makes each installed file a symlink into this checkout, so an edit made
+# in place shows up in git instead of drifting from the repository.
+LDEST="$WORK/linked"
+if out="$(CLAUDE_CONFIG_DIR="$LDEST" "$ROOT/install.sh" --link 2>&1)"; then
+  wrong=""
+  for f in $EXPECTED; do
+    [ -L "$LDEST/$f" ] && [ "$(readlink "$LDEST/$f")" = "$ROOT/$f" ] || wrong="$wrong $f"
+  done
+  if [ -z "$wrong" ] && printf '%s\n' "$out" | grep -q 'follow this checkout'; then
+    ok "install.sh --link links every skill and the reviewer to this checkout, and says they follow it"
+  else
+    bad "install.sh --link links every skill and the reviewer to this checkout, and says they follow it" "not linked here:$wrong; note: $(printf '%s\n' "$out" | grep -c 'follow this checkout')"
+  fi
+else
+  bad "install.sh --link links every skill and the reviewer to this checkout, and says they follow it" "install.sh --link failed: $(printf '%s\n' "$out" | head -2 | tr '\n' ';')"
+fi
+
+# A second --link run, and a plain run over the links, change nothing and leave the links.
+out="$(CLAUDE_CONFIG_DIR="$LDEST" "$ROOT/install.sh" --link 2>&1)"; code1=$?
+out2="$(CLAUDE_CONFIG_DIR="$LDEST" "$ROOT/install.sh" 2>&1)"; code2=$?
+still=""
+for f in $EXPECTED; do [ -L "$LDEST/$f" ] || still="$still $f"; done
+if [ "$code1" -eq 0 ] && [ "$code2" -eq 0 ] && [ -z "$still" ] \
+   && [ "$(printf '%s\n' "$out" | grep -c '^unchanged ')" -eq "$(echo $EXPECTED | wc -w)" ] \
+   && [ "$(printf '%s\n' "$out2" | grep -c '^unchanged ')" -eq "$(echo $EXPECTED | wc -w)" ]; then
+  ok "a second --link run and a plain run over the links change nothing"
+else
+  bad "a second --link run and a plain run over the links change nothing" "exit $code1/$code2; no longer links:$still; $(printf '%s\n' "$out" "$out2" | grep -E '^(installed|linked) ' | tr '\n' ';')"
+fi
+
+# --link refuses to replace a file that differs, as a plain install does, and touches nothing.
+# With --force, in either order, it backs the file up and links.
+RDEST="$WORK/linkrefuse"
+mkdir -p "$RDEST/skills/ship-feature"
+echo "my own edit" > "$RDEST/skills/ship-feature/SKILL.md"
+if CLAUDE_CONFIG_DIR="$RDEST" "$ROOT/install.sh" --link >/dev/null 2>&1; then
+  bad "install.sh --link refuses to replace a file that differs, and --force backs it up first" "--link replaced a differing file without --force"
+elif [ -L "$RDEST/skills/ship-feature/SKILL.md" ] || ! grep -q 'my own edit' "$RDEST/skills/ship-feature/SKILL.md" \
+     || [ -e "$RDEST/skills/start-product/SKILL.md" ]; then
+  bad "install.sh --link refuses to replace a file that differs, and --force backs it up first" "a refused --link run changed something"
+elif out="$(CLAUDE_CONFIG_DIR="$RDEST" "$ROOT/install.sh" --force --link 2>&1)" \
+     && [ -L "$RDEST/skills/ship-feature/SKILL.md" ] \
+     && grep -q 'my own edit' "$RDEST"/build-harness-v2-backup-*/skills/ship-feature/SKILL.md 2>/dev/null; then
+  ok "install.sh --link refuses to replace a file that differs, and --force backs it up first"
+else
+  bad "install.sh --link refuses to replace a file that differs, and --force backs it up first" "$(printf '%s\n' "$out" | head -3 | tr '\n' ';')"
+fi
+
+# A copy install never writes through a symlink it finds: the file the link points at, in
+# another checkout, keeps its content, and the installed path becomes a regular file.
+TDEST="$WORK/through"
+mkdir -p "$TDEST/skills/ship-feature" "$WORK/elsewhere"
+echo "another checkout" > "$WORK/elsewhere/SKILL.md"
+ln -s "$WORK/elsewhere/SKILL.md" "$TDEST/skills/ship-feature/SKILL.md"
+out="$(CLAUDE_CONFIG_DIR="$TDEST" "$ROOT/install.sh" --force 2>&1)"; code=$?
+if [ "$code" -eq 0 ] && grep -q 'another checkout' "$WORK/elsewhere/SKILL.md" \
+   && [ ! -L "$TDEST/skills/ship-feature/SKILL.md" ] \
+   && cmp -s "$ROOT/skills/ship-feature/SKILL.md" "$TDEST/skills/ship-feature/SKILL.md"; then
+  ok "install.sh --force replaces a symlink it finds and never writes through it"
+else
+  bad "install.sh --force replaces a symlink it finds and never writes through it" "exit $code; link target now: $(head -c 40 "$WORK/elsewhere/SKILL.md" | tr '\n' ' ')"
+fi
+
+if flat_readme="$(tr -s '[:space:]' ' ' < "$ROOT/README.md")" && printf '%s' "$flat_readme" | grep -q '`./install.sh --link`'; then
+  ok "README.md describes ./install.sh --link"
+else
+  bad "README.md describes ./install.sh --link" "no mention of ./install.sh --link"
+fi
 
 # --- Skills ------------------------------------------------------------------------------
 
@@ -322,17 +393,20 @@ else
   bad "design-eval has a light lane, honoured by its Output gate, and names its paired tests" "$([ -f "$DE" ] && flat < "$DE" | grep -o 'Light lane.\{0,60\}' || echo 'no skills/design-eval/SKILL.md')"
 fi
 
-# Each rule in the section it belongs to: a taxonomy fitted to the task, the checker guard beside
-# fakes and real runs, and the audience question kept in the stopping rule, where it says when to
-# stop chasing findings nobody will see, not in red-team, where it could demote a security finding.
+# Each rule in the section it belongs to: a taxonomy fitted to the task, and the checker guard
+# beside fakes and real runs. The stopping rule sends review findings through the severity gate.
+# It replaces the audience question ("thirty seconds or fifteen minutes"), which was a second gate
+# for the same decision: it let through a visible nit the gate logs, and dropped an unseen method
+# flaw that changes a published figure, which the gate blocks. No skill carries that question now.
 if [ -f "$DE" ] && section "$DE" "An error taxonomy before any change" | flat | grep -q 'fitted to the task' \
    && section "$DE" "Run records" | flat | grep -q 'a guard set above it' \
    && ! section "$DE" "The question each output answers" | flat | grep -q 'a guard set above it' \
-   && section "$DE" "The stopping rule" | flat | grep -q 'thirty seconds or fifteen minutes' \
-   && ! grep -q 'thirty seconds' "$ROOT/skills/red-team/SKILL.md"; then
-  ok "design-eval's rules sit in their own sections, and the audience question stays in its stopping rule"
+   && section "$DE" "The stopping rule" | flat | grep -q 'A review finding becomes work only when it passes the severity gate' \
+   && section "$DE" "The stopping rule" | flat | grep -q 'a method flaw that would change a published figure is `publish something false`' \
+   && ! grep -rq 'thirty seconds' "$ROOT/skills"; then
+  ok "design-eval's rules sit in their own sections, and its stopping rule sends findings through the severity gate"
 else
-  bad "design-eval's rules sit in their own sections, and the audience question stays in its stopping rule" "$([ -f "$DE" ] && printf 'taxonomy fitted: %s; guard in 7: %s; guard in 1: %s; audience question in 9: %s; in red-team: %s' "$(section "$DE" 'An error taxonomy before any change' | flat | grep -c 'fitted to the task')" "$(section "$DE" 'Run records' | flat | grep -c 'a guard set above it')" "$(section "$DE" 'The question each output answers' | flat | grep -c 'a guard set above it')" "$(section "$DE" 'The stopping rule' | flat | grep -c 'thirty seconds')" "$(grep -c 'thirty seconds' "$ROOT/skills/red-team/SKILL.md")" || echo 'no skills/design-eval/SKILL.md')"
+  bad "design-eval's rules sit in their own sections, and its stopping rule sends findings through the severity gate" "$([ -f "$DE" ] && printf 'taxonomy fitted: %s; guard in 7: %s; guard in 1: %s; severity gate in 9: %s; audience question left in skills: %s' "$(section "$DE" 'An error taxonomy before any change' | flat | grep -c 'fitted to the task')" "$(section "$DE" 'Run records' | flat | grep -c 'a guard set above it')" "$(section "$DE" 'The question each output answers' | flat | grep -c 'a guard set above it')" "$(section "$DE" 'The stopping rule' | flat | grep -c 'passes the severity gate')" "$(grep -r 'thirty seconds' "$ROOT/skills" | wc -l | tr -d ' ')" || echo 'no skills/design-eval/SKILL.md')"
 fi
 
 # Skills and the reviewer carry their lessons without the incidents: no "(Month YYYY)" and no
@@ -353,13 +427,34 @@ else
   bad "CLAUDE.md.snippet carries the severity gate rule" "$(flat < "$ROOT/CLAUDE.md.snippet" | grep -o 'Severity gate.\{0,60\}' || echo 'no Severity gate line')"
 fi
 
-# The installer tells a user whose CLAUDE.md stops at the design-eval line to add the rule.
+# The installer tells a user whose CLAUDE.md stops at the design-eval line to add the rule,
+# and to update the premise rule that changed after it.
 mkdir -p "$WORK/upgrade3"
 cp "$ROOT/tests/fixtures/CLAUDE.md.snippet-before-severity-gate" "$WORK/upgrade3/CLAUDE.md"
 out="$(CLAUDE_CONFIG_DIR="$WORK/upgrade3" "$ROOT/install.sh" 2>&1)"
-if printf '%s' "$out" | grep -q 'severity-gate rule' && ! printf '%s' "$out" | grep -q -E 'red-team line|design-eval line'; then
+if printf '%s' "$out" | grep -q 'severity-gate rule' && printf '%s' "$out" | grep -q 'premise rule' \
+   && ! printf '%s' "$out" | grep -q -E 'red-team line|design-eval line'; then
   ok "install.sh tells a user with the design-eval line to add the severity-gate rule"
 else bad "install.sh tells a user with the design-eval line to add the severity-gate rule" "$(printf '%s\n' "$out" | grep '^(' )"; fi
+
+# The snippet's premise rule agrees with ship-feature step 1: a false premise stops the build
+# unless the change can close the gap itself. The old line said to stop in every case, which
+# contradicted the skill for anyone who pasted it.
+if flat < "$ROOT/CLAUDE.md.snippet" | grep -q 'If the premise is false, stop, unless the change can close the gap itself; then build it and say so first\.' \
+   && ! flat < "$ROOT/CLAUDE.md.snippet" | grep -q 'and stop if the premise is false'; then
+  ok "CLAUDE.md.snippet's premise rule builds a gap the change can close itself"
+else
+  bad "CLAUDE.md.snippet's premise rule builds a gap the change can close itself" "$(flat < "$ROOT/CLAUDE.md.snippet" | grep -o 'check the request against the live source.\{0,80\}')"
+fi
+
+# The installer tells a user whose CLAUDE.md has the severity gate but the old premise rule to
+# update that rule, and nothing else.
+mkdir -p "$WORK/upgrade4"
+cp "$ROOT/tests/fixtures/CLAUDE.md.snippet-before-premise-kinds" "$WORK/upgrade4/CLAUDE.md"
+out="$(CLAUDE_CONFIG_DIR="$WORK/upgrade4" "$ROOT/install.sh" 2>&1)"
+if printf '%s' "$out" | grep -q 'premise rule' && ! printf '%s' "$out" | grep -q -E 'red-team line|design-eval line|severity-gate rule|already seems to have them'; then
+  ok "install.sh tells a user with the severity gate to update the premise rule"
+else bad "install.sh tells a user with the severity gate to update the premise rule" "$(printf '%s\n' "$out" | grep '^(' )"; fi
 
 # Step 4 sorts every finding by the gate. A blocker is one with a reproduction that would do one
 # of the four things; everything else is logged to the backlog and never moves the verdict. The
