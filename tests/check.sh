@@ -124,6 +124,23 @@ else
   bad "install.sh --force replaces a symlink it finds and never writes through it" "exit $code; link target now: $(head -c 40 "$WORK/elsewhere/SKILL.md" | tr '\n' ' ')"
 fi
 
+# A skill folder that is itself a link into the checkout already follows it. --link must leave
+# it alone: removing the installed path there would delete the checkout's own file. This runs
+# from a copy of the checkout, so a failure can't touch the real one.
+CO="$WORK/checkout"
+mkdir -p "$CO" "$WORK/dirlink/skills"
+cp "$ROOT/install.sh" "$ROOT/CLAUDE.md.snippet" "$CO/"
+cp -R "$ROOT/skills" "$ROOT/agents" "$CO/"
+ln -s "$CO/skills/ship-feature" "$WORK/dirlink/skills/ship-feature"
+out="$(CLAUDE_CONFIG_DIR="$WORK/dirlink" "$CO/install.sh" --link 2>&1)"; code=$?
+if [ "$code" -eq 0 ] && [ -f "$CO/skills/ship-feature/SKILL.md" ] && [ ! -L "$CO/skills/ship-feature/SKILL.md" ] \
+   && cmp -s "$ROOT/skills/ship-feature/SKILL.md" "$CO/skills/ship-feature/SKILL.md" \
+   && [ -L "$WORK/dirlink/skills/ship-feature" ]; then
+  ok "install.sh --link leaves a skill folder that already links into the checkout alone"
+else
+  bad "install.sh --link leaves a skill folder that already links into the checkout alone" "exit $code; checkout file is now: $(ls -l "$CO/skills/ship-feature/SKILL.md" 2>&1 | cut -c1-120)"
+fi
+
 if flat_readme="$(tr -s '[:space:]' ' ' < "$ROOT/README.md")" && printf '%s' "$flat_readme" | grep -q '`./install.sh --link`'; then
   ok "README.md describes ./install.sh --link"
 else
