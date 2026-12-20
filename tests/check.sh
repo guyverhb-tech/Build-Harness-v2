@@ -524,6 +524,59 @@ else
   bad "USER-GUIDE.md and README.md describe the scope line and the small lane" "guide scope: $(flat < "$ROOT/docs/USER-GUIDE.md" | grep -c 'Scope:'); guide small: $(flat < "$ROOT/docs/USER-GUIDE.md" | grep -c 'A small change'); readme: $(flat < "$ROOT/README.md" | grep -c 'one for a small change')"
 fi
 
+# --- Merging and pushing follow the user's standing instructions ---------------------------
+
+# ship-feature no longer forbids a merge outright, which contradicted a user whose own
+# instructions allow one. With no such instruction it still does neither. Deploying and
+# applying a migration stay forbidden, and the state line can say the branch was merged.
+stopf="$(section "$SKILL" "Stop" | flat)"
+if printf '%s' "$stopf" | grep -q 'Don.t deploy or apply a migration\.' \
+   && printf '%s' "$stopf" | grep -q 'with no standing instruction from them that allows it, do neither, and leave the branch as it is' \
+   && printf '%s' "$stopf" | grep -q 'merge it only after step 8 gives `Ready to merge` and every condition they set is met' \
+   && ! grep -q 'Don.t merge, push, deploy or apply a migration' "$SKILL" \
+   && grep -q '<merged into <default branch> | not merged>; not deployed\.' "$SKILL" \
+   && printf '%s' "$verdictf" | grep -q 'a merged run still reads `Ready to merge`' \
+   && ! sed -n '3p' "$SKILL" | grep -q 'stops without merging' \
+   && sed -n '3p' "$SKILL" | grep -q 'merges only where the user.s standing instructions allow it'; then
+  ok "ship-feature merges and pushes only where the user's standing instructions allow it, and never deploys"
+else
+  bad "ship-feature merges and pushes only where the user's standing instructions allow it, and never deploys" "step 7: $(printf '%s' "$stopf" | cut -c1-90); state line: $(grep -c 'merged into <default branch>' "$SKILL"); description: $(sed -n '3p' "$SKILL" | grep -c 'standing instructions')"
+fi
+
+# start-product likewise, and its clean-clone check runs whether or not the branch is pushed.
+recipe="$(section "$SP" "Write the launch recipe" | flat)"
+slice1="$(section "$SP" "Build slice 1 as a thin end-to-end path" | flat)"
+if ! grep -q 'Don.t merge, push or deploy\.' "$SP" && ! grep -q '^Don.t push\.' "$SP" \
+   && printf '%s' "$recipe" | grep -q 'Don.t deploy\. Merge and push only where the user.s standing instructions allow it; otherwise leave the branch as it is\.' \
+   && printf '%s' "$slice1" | grep -q 'check it from a clean clone, whether or not the branch will be pushed' \
+   && grep -q 'CI workflow written, <not yet run remotely | run remotely: <result>>' "$SP"; then
+  ok "start-product merges and pushes only where the user's standing instructions allow it"
+else
+  bad "start-product merges and pushes only where the user's standing instructions allow it" "bare rule left: $(grep -c 'Don.t merge, push or deploy\.' "$SP"); bare push left: $(grep -c '^Don.t push\.' "$SP"); recipe: $(printf '%s' "$recipe" | grep -c 'standing instructions'); clean clone: $(printf '%s' "$slice1" | grep -c 'whether or not the branch will be pushed')"
+fi
+
+# The shipped default is unchanged: the snippet still says never. The README and the user guide
+# say when a merge can happen and no longer promise that it never does.
+if grep -q 'Never merge, push or deploy, even at the end of a skill\.' "$ROOT/CLAUDE.md.snippet" \
+   && flat < "$ROOT/CLAUDE.md.snippet" | grep -q 'Never push, merge, deploy, apply a migration' \
+   && ! grep -q 'It never merges, pushes or deploys' "$ROOT/README.md" \
+   && flat < "$ROOT/README.md" | grep -q 'It merges and pushes only if your own standing instructions say it may' \
+   && ! flat < "$ROOT/docs/USER-GUIDE.md" | grep -q 'always true\. Merging and deploying are yours' \
+   && ! flat < "$ROOT/docs/USER-GUIDE.md" | grep -q 'Nothing is merged, pushed or deployed\.' \
+   && flat < "$ROOT/docs/USER-GUIDE.md" | grep -q 'merged into <branch>' \
+   && flat < "$ROOT/docs/USER-GUIDE.md" | grep -q '\*\*not deployed\*\*: always true'; then
+  ok "the snippet still says never merge; the README and user guide say when a merge can happen"
+else
+  bad "the snippet still says never merge; the README and user guide say when a merge can happen" "snippet: $(grep -c 'Never merge, push or deploy' "$ROOT/CLAUDE.md.snippet"); readme old: $(grep -c 'It never merges, pushes or deploys' "$ROOT/README.md"); guide old: $(flat < "$ROOT/docs/USER-GUIDE.md" | grep -c 'always true\. Merging and deploying are yours'); guide new: $(flat < "$ROOT/docs/USER-GUIDE.md" | grep -c 'merged into <branch>')"
+fi
+
+# start-product names only a bundled command that exists: /run reads the launch recipe.
+if ! grep -q '/verify' "$SP" && printf '%s' "$recipe" | grep -q 'That is the path the bundled `/run` looks for'; then
+  ok "start-product's launch recipe names /run and no /verify"
+else
+  bad "start-product's launch recipe names /run and no /verify" "/verify mentions: $(grep -c '/verify' "$SP")"
+fi
+
 # --- Published files ---------------------------------------------------------------------
 
 # A guard rather than a test of new behaviour: it passes today and must keep passing.
