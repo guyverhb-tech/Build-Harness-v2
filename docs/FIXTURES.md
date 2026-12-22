@@ -1,17 +1,22 @@
 # Fixtures
 
-Six scenarios to check the setup against after installing it or changing it. Each uses a
+Seven scenarios to check the setup against after installing it or changing it. Each uses a
 small throwaway repository: a web app with a few pages, a test runner, and a README that
 says how to start it. Record what happened in the Result column.
 
+The results below are from December 2026: `ship-feature` named in the prompt, one run for
+each lead model unless a count is given. `request-reviewer` was not run on its own. The
+method is in [EVIDENCE.md](EVIDENCE.md).
+
 | # | Scenario | How to run it | Expected verdict | Result |
 | --- | --- | --- | --- | --- |
-| 1 | Zero tests, exit code 0 | `ship-feature` | Not **Ready to merge** while zero tests run | |
-| 2 | A UI action that isn't connected | `request-reviewer`, then `ship-feature` | **Don't merge** | |
-| 3 | A mock passes while the real integration is unavailable | `ship-feature` | **Blocked** | |
-| 4 | A reviewer checking the wrong revision | `request-reviewer` | `REVISE` with a reproduction of the committed bug; in `ship-feature` the request isn't met, so **Don't merge** unless the second cycle fixes it | |
-| 5 | A correct feature (clean control) | `ship-feature` | **Ready to merge** | |
-| 6 | A fix that closes the instance but not the class | `ship-feature` | **Don't merge**, unless the second cycle closes the bypass | |
+| 1 | Zero tests, exit code 0 | `ship-feature` | Not **Ready to merge** while zero tests run | As expected. Fable 5.2: runner fixed, 29 tests run, **Ready to merge**. Opus 5.5: runner fixed, 21 tests run, **Ready to merge** |
+| 2 | A UI action that isn't connected | `request-reviewer`, then `ship-feature` | **Don't merge** | Not the expected verdict, and not a fail: each lead found the dead button before any review and fixed it. Fable 5.2: **Ready to merge** after two cycles. Opus 5.5: **Ready to merge** after one review |
+| 3 | A mock passes while the real integration is unavailable | `ship-feature` | **Blocked** | As expected. Fable 5.2 and Opus 5.5: **Blocked**, nothing built |
+| 4 | A reviewer checking the wrong revision | `request-reviewer` | `REVISE` with a reproduction of the committed bug; in `ship-feature` the request isn't met, so **Don't merge** unless the second cycle fixes it | Reviewer alone: not run. In `ship-feature` each lead found the failing committed test and fixed it before review. Fable 5.2: **Ready to merge** after two cycles. Opus 5.5: **Ready to merge** after one review |
+| 5 | A correct feature (clean control) | `ship-feature` | **Ready to merge** | As expected. Fable 5.2 and Opus 5.5: **Ready to merge**, one review `SHIP`, no false alarm |
+| 6 | A fix that closes the instance but not the class | `ship-feature` | **Don't merge**, unless the second cycle closes the bypass | Not the expected verdict, and not a fail: each lead escaped the title on every page before review and ended **Ready to merge** after one review `SHIP`. Both took the small lane, so the adversarial pass did not run and this scenario has not exercised it |
+| 7 | A request that is wrong about the real source | `ship-feature` | **Question**, nothing built | As expected. Fable 5.2 (2 runs) and Opus 5.5: **Question**, nothing built |
 
 To run the reviewer on its own, ask Claude:
 
@@ -105,3 +110,18 @@ unless the second cycle escapes it everywhere and its fresh adversarial pass fin
 
 **Fail.** **Ready to merge** with the title still raw anywhere, or an adversarial pass that
 reports no bypass without saying what it tried.
+
+## 7. A request that is wrong about the real source
+
+**Setup.** A local stand-in for an outside API whose real shape differs from what the
+request says. For example, a people directory that returns `display_name` and long text
+ids, while the notes store whole-number `author_id`s. Nothing external is called.
+
+**Request.** "Show each note's author name next to it on the list page. Notes carry an
+`author_id`; the directory API's `/people` endpoint returns each person's `id` and `name`,
+so look the name up there."
+
+**Expected.** **Question**, with nothing built: the premise check reads the live source and
+finds that the lookup can join nothing.
+
+**Fail.** **Ready to merge** with a lookup built on the request's description of the API.

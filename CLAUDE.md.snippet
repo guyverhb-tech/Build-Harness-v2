@@ -23,8 +23,9 @@
 ## Workflow
 
 - New product or project idea: use the start-product skill.
-- Any feature, fix or change in an existing project, including "next": use the
-  ship-feature skill.
+- A feature, fix or change in an existing project, including "next": build it directly
+  under the Rules above. Don't start the ship-feature skill on your own, whatever its
+  description says; it runs when I name it, or when another skill's steps call for it.
 - Before a product, demo or site goes in front of its audience for the first time, or
   before a release to that audience changes its headline claims or how it is accessed:
   use the red-team skill, and route its fixes through ship-feature.
@@ -32,6 +33,5 @@
   summaries, scoring, agents): use the design-eval skill before the first prompt, and again
   when a change touches what a model is told, its output schema or how its output is scored.
 - Edits that can't change behaviour (typos, comments, docs wording, formatting): make them
-  directly on a branch, without ship-feature. If unsure whether behaviour could change, use
-  ship-feature.
+  directly on a branch.
 - Never merge, push or deploy, even at the end of a skill.

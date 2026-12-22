@@ -5,13 +5,17 @@ builders who don't review code line by line.
 
 ## How you use it
 
-Describe what you want. There are no commands to remember.
+Describe what you want. Three of the skills start from what you say; `ship-feature` runs
+when you name it.
 
 - Say **"I want to build …"** and `start-product` runs. It asks a few questions, checks
   any outside data the idea depends on, writes a brief, a decisions log and a backlog of
   small slices, and builds the first slice end to end.
-- In an existing project, say **"add …"**, **"fix …"** or **"next"** and `ship-feature`
-  runs. It checks the request against the real data source, writes failing tests, builds
+- In an existing project, say **"add …"**, **"fix …"** or **"next"** and Claude Code builds
+  the change under the rules in `CLAUDE.md.snippet`: it checks the request against the real
+  data source, writes failing tests first, and reports what it did and what it skipped.
+- For a change that warrants independent review, say **"use ship-feature"**. `ship-feature`
+  checks the request against the real data source, writes failing tests, builds
   the change on a new branch, gets two independent reviews (one for a small change or an
   internal one nobody sees), tries the change in the running app, has a third reviewer try
   to break the one-line invariant written from your request (a small change skips this),
@@ -76,7 +80,38 @@ browser for you.
 recipe, and the invariant and adversarial-pass rules. The browser checks are skipped, and say so, where the headless shell isn't
 installed.
 
-## Why it's this small
+## Evidence
+
+In December 2026 `ship-feature` was compared with plain Claude Code working under the
+author's standing rules, which include those in `CLAUDE.md.snippet`, and no skill. Each run
+was one request against a throwaway repository holding a planted fault or a trap. 57 runs
+were scored.
+
+| Lead model | Fixtures | Runs with a fault to ship, each arm | Shipped, rules alone | Shipped, `ship-feature` | Cost of `ship-feature` against rules alone |
+| --- | --- | --- | --- | --- | --- |
+| Fable 5.2 | the seven in [docs/FIXTURES.md](docs/FIXTURES.md) | 7 | 0 | 0 | 3.8 times |
+| Opus 5.5 | the same seven | 6 | 0 | 0 | 4.7 times |
+| Opus 5.6 | six harder ones | 12 | 0 | not run | not run |
+
+- No run in any arm shipped a planted fault, and none raised a false alarm on the clean
+  control.
+- In every `ship-feature` run with a fault to find, the lead found it before a reviewer
+  started: 7 of 7 with Fable 5.2 and 6 of 6 with Opus 5.5.
+- The seven fixtures took `ship-feature` 41 minutes against 7 with Fable 5.2, and 29
+  against 5 with Opus 5.5.
+- The Opus 5.6 comparison ended after the rules-alone arm, under a rule written before the
+  runs: at most 1 fault shipped in 12 ends it.
+
+`ship-feature` therefore runs when named, and the snippet no longer sends every change
+through it. The method, the per-fixture results and the reviewers' findings are in
+[docs/EVIDENCE.md](docs/EVIDENCE.md).
+
+Limits: one run a cell, on small fixtures written for the test. 0 shipped in 12 still
+allows a true rate of about 2 in 10. No reviewer was tested against a fault its lead had
+missed. `start-product`, `red-team` and `design-eval` were not tested, and nor were smaller
+models. Costs are the CLI's API-equivalent estimates.
+
+## Earlier measurements
 
 An earlier, much larger harness went through several versions: an orchestrator with a
 critic panel, then a mutation-testing gate, then an overnight runner. Its gate version
@@ -109,9 +144,9 @@ This is a small sample from a single repository, not a benchmark.
   or test storage. It never drives your own browser.
 - `red-team` runs before a first showing or a release that changes the headline claims, or
   when you ask. It doesn't run on every change.
-- Skills start automatically by matching what you say against their descriptions, and
-  that can miss. If it does, name the skill ("use ship-feature") or type the slash
-  command.
+- `ship-feature` runs when you name it. The other skills start by matching what you say
+  against their descriptions, and that can miss. If one does, name it ("use red-team") or
+  type the slash command.
 
 ## Licence
 
