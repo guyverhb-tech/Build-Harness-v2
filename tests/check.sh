@@ -689,6 +689,44 @@ else
   bad "start-product's launch recipe names /run and no /verify" "/verify mentions: $(grep -c '/verify' "$SP")"
 fi
 
+# --- ship-feature runs when named ---------------------------------------------------------
+
+# The December 2026 comparison found no fault that plain Claude Code under the Rules shipped
+# and ship-feature did not, at about four times the cost. The snippet therefore no longer
+# sends every change through the skill: it runs when the user names it.
+if flat < "$ROOT/CLAUDE.md.snippet" | grep -q "Don't start the ship-feature skill on your own, whatever its description says; it runs when I name it, or when another skill's steps call for it\." \
+   && ! flat < "$ROOT/CLAUDE.md.snippet" | grep -q 'including "next": use the ship-feature skill' \
+   && ! flat < "$ROOT/CLAUDE.md.snippet" | grep -q 'If unsure whether behaviour could change, use ship-feature'; then
+  ok "CLAUDE.md.snippet starts ship-feature only when it is named"
+else
+  bad "CLAUDE.md.snippet starts ship-feature only when it is named" "new line: $(flat < "$ROOT/CLAUDE.md.snippet" | grep -c 'it runs when I name it'); old line: $(flat < "$ROOT/CLAUDE.md.snippet" | grep -c 'including "next": use the ship-feature skill')"
+fi
+
+# The installer tells a user whose CLAUDE.md is otherwise current, but still sends every change
+# through ship-feature, to change that line, and does not say the file is up to date.
+mkdir -p "$WORK/upgrade5"
+cp "$ROOT/tests/fixtures/CLAUDE.md.snippet-before-by-name" "$WORK/upgrade5/CLAUDE.md"
+out="$(CLAUDE_CONFIG_DIR="$WORK/upgrade5" "$ROOT/install.sh" 2>&1)"
+if printf '%s' "$out" | grep -q 'ship-feature line' && ! printf '%s' "$out" | grep -q -E 'red-team line|design-eval line|severity-gate rule|premise rule|already seems to have them'; then
+  ok "install.sh tells a user with the old ship-feature line to change it"
+else bad "install.sh tells a user with the old ship-feature line to change it" "$(printf '%s\n' "$out" | grep '^(' )"; fi
+out="$(CLAUDE_CONFIG_DIR="$WORK/current" "$ROOT/install.sh" 2>&1)"
+if printf '%s' "$out" | grep -q 'already seems to have them' && ! printf '%s' "$out" | grep -q 'ship-feature line'; then
+  ok "install.sh says a CLAUDE.md with the current snippet already has the lines"
+else bad "install.sh says a CLAUDE.md with the current snippet already has the lines" "$(printf '%s\n' "$out" | grep '^(' )"; fi
+
+# The README, the user guide and the fixtures page agree with the snippet and carry the results.
+if [ -f "$ROOT/docs/EVIDENCE.md" ] \
+   && flat < "$ROOT/README.md" | grep -q 'docs/EVIDENCE.md' \
+   && flat < "$ROOT/README.md" | grep -q 'say \*\*"use ship-feature"\*\*' \
+   && ! flat < "$ROOT/README.md" | grep -q 'or \*\*"next"\*\* and `ship-feature` runs' \
+   && flat < "$ROOT/docs/USER-GUIDE.md" | grep -q 'say "use ship-feature"' \
+   && ! grep -q -E '\| *\|$' "$ROOT/docs/FIXTURES.md"; then
+  ok "README, user guide and fixtures page say ship-feature runs when named, with results"
+else
+  bad "README, user guide and fixtures page say ship-feature runs when named, with results" "evidence page: $([ -f "$ROOT/docs/EVIDENCE.md" ] && echo yes || echo no); readme link: $(flat < "$ROOT/README.md" | grep -c 'docs/EVIDENCE.md'); readme old: $(flat < "$ROOT/README.md" | grep -c 'and `ship-feature` runs'); guide: $(flat < "$ROOT/docs/USER-GUIDE.md" | grep -c 'say "use ship-feature"'); empty result cells: $(grep -c -E '\| *\|$' "$ROOT/docs/FIXTURES.md")"
+fi
+
 # --- Published files ---------------------------------------------------------------------
 
 # A guard rather than a test of new behaviour: it passes today and must keep passing.
