@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `ship-feature` runs when named. `CLAUDE.md.snippet` no longer sends every feature, fix or
+  change through it: a change is built directly under the Rules, and the skill starts when
+  the user names it or another skill's steps call for it. `install.sh` tells a user whose
+  `CLAUDE.md` has the old line to change it. The reason is the December 2026 comparison in
+  the README's Evidence section and `docs/EVIDENCE.md`: plain Claude Code under the rules
+  shipped no planted fault in 25 runs with a fault to ship, across three lead models, and
+  `ship-feature` cost about four times as much for the same outcome. `docs/FIXTURES.md` has
+  its Result column filled in and gains a seventh scenario, a request that is wrong about
+  the real source. The skills and the reviewer are unchanged.
+
 - `./install.sh --link` links each installed file to the checkout instead of copying it, so
   an edit to an installed file lands in the checkout and shows up in git instead of drifting
   from the repository. It refuses to replace a file that differs unless `--force` is added,

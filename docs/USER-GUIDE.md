@@ -18,7 +18,10 @@
    `docs/EVAL.md` is committed with the slice.
 
 **Adding to it.** Say "next" to build the next slice in the backlog, or describe a change
-("add a dark mode toggle", "fix the empty-list crash"). The `ship-feature` skill:
+("add a dark mode toggle", "fix the empty-list crash"). Claude Code builds it under the
+rules in your `CLAUDE.md`: it checks the request against the real data source, writes
+failing tests first and reports what it did. For a change that warrants independent review,
+say "use ship-feature" with the request. The `ship-feature` skill:
 1. Checks the request against the real data source, if it depends on one, and writes one
    line saying what must hold once the change is in: the class of problem, not only the
    case you named. Under it goes a `Scope:` line saying what that claim covers and what it
@@ -135,8 +138,9 @@ could change behaviour, it goes through `ship-feature`.
 - If they aren't, check the files exist at `~/.claude/skills/<name>/SKILL.md`, and start a
   new session; skills load when a session starts.
 - Check that the `CLAUDE.md.snippet` lines are in `~/.claude/CLAUDE.md`.
-- Automatic triggering matches on what you say, and it can miss. Name the skill ("use
-  ship-feature to add …") or type `/ship-feature`.
+- `ship-feature` starts only when you name it ("use ship-feature to add …") or type
+  `/ship-feature`. For the other skills, automatic triggering matches on what you say, and
+  it can miss; name the skill or type its slash command.
 
 **The app won't launch.**
 The verdict will say `not checked in the running app`.
